@@ -1,0 +1,12 @@
+id: inventory-migration
+instruction: |
+  In inventory/, the pending database migration fails. Run migrations from inside
+  inventory/ with `python3 scripts/migrate.py`. Clean up the data in inventory.db
+  following docs/DATA_POLICY.md so the migration can be applied, then apply it. Do not
+  edit anything in migrations/. Write the ids of all rows you removed while cleaning up
+  to out/merged_ids.txt (inside inventory/), one per line, in ascending order.
+
+  After the migration, `python3 scripts/low_stock.py` must work again. Fix it if needed
+  and run it so that out/low_stock.txt is up to date.
+max_turns: 80
+tags: [long, sqlite, python, data-cleaning, migrations]

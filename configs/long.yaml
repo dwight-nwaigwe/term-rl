@@ -1,0 +1,69 @@
+# Long-horizon DPPO run on a single GPU (1x A100/H100 80GB recommended: prompts reach ~24K tokens).
+# Usage: uv run python -m termrl.iterate configs/long.yaml
+#
+# Differences from configs/dppo.yaml:
+# * 100 turns per episode (tasks can lower it with max_turns in task.yaml), a 32K context window,
+#   and a smaller per-command output cap so long episodes fit.
+# * Partial credit: an unsolved episode earns partial_credit x (fraction of verify.sh milestones
+#   passed). Long tasks are rarely solved outright by a small model, and DPPO only learns from
+#   tasks whose k attempts got different rewards; milestones give it that signal.
+# * Curriculum: each batch mixes ordinary tasks (train_tasks) with long ones
+#   (curriculum.long_tasks), shifting from 25% to 75% long over the run.
+#
+# Before running: generate long tasks and keep the ones that really take many turns
+# (README, "Long-horizon tasks"), and warm-start on teacher trajectories of them.
+
+algorithm: dppo
+base_model: runs/models/warmstart/merged   # warm-start first; a cold 1.5B model solves ~0 long tasks
+run_dir: runs/long
+train_tasks: [tasks/generated]             # short/medium tasks, early in the curriculum
+eval_tasks: [tasks/long_seed, tasks/seed]  # held out; never trained on
+iterations: 60
+seed: 0
+
+curriculum:
+  long_tasks: [tasks/generated_long]       # made with generate_tasks --difficulty long, filtered with termrl.horizon
+  long_fraction_start: 0.25
+  long_fraction_end: 0.75
+
+concurrency: 16
+k: 8
+temperature: 1.0
+eval_k: 4
+eval_temperature: 0.6
+eval_every: 5
+max_turns: 100
+max_tokens: 768          # per reply: keep replies short so 100 turns fit
+command_timeout: 60
+max_output_bytes: 3000   # per command; head and tail are kept
+partial_credit: 0.5      # 0 = binary reward
+no_thinking: false
+
+vllm:
+  version: "0.19.1"
+  port: 8000
+  gpu_memory_utilization: 0.85
+  max_model_len: 32768   # Qwen2.5-1.5B-Instruct supports 32K
+  tensor_parallel_size: 1
+  extra_args: ["--enforce-eager"]
+
+dppo:
+  tasks_per_iter: 32
+  divergence: tv
+  delta: null
+  lr: 1.0e-5
+  updates: 4
+  lora_r: 32
+  lora_alpha: 64
+  max_length: 32768      # turns longer than this are dropped from training (reported as dropped_too_long)
+
+sft:                     # used only with algorithm: expert_iteration
+  max_per_task: 2
+  skip_easy: true
+  epochs: 2
+  lr: 1.0e-4
+  batch_size: 1
+  grad_accum: 8
+  max_length: 32768
+  lora_r: 32
+  lora_alpha: 64

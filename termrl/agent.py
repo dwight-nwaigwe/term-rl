@@ -8,7 +8,7 @@ from typing import Any, Protocol
 
 from .llm import ContextTooLong, Reply
 from .sandbox import CommandResult, UserPool, session
-from .tasks import Task, prepare, verify
+from .tasks import Task, milestone_fraction, parse_milestones, prepare, verify
 
 SYSTEM_PROMPT = """You are an expert Linux user. You solve tasks by running commands in a bash shell as an unprivileged user (no root, no sudo).
 
@@ -65,13 +65,25 @@ async def run_episode(
     max_tokens: int = 2048,
     command_timeout: float = 60,
     model_name: str = "",
+    partial_credit: float = 0.0,
+    max_output_bytes: int = 8000,
 ) -> dict[str, Any]:
+    """Run one episode and verify it.
+
+    reward = 1.0 if verify.sh passes. Otherwise it is 0.0, or, with partial_credit > 0
+    and a verify.sh that prints milestones, partial_credit * (fraction of milestones passed).
+    `solved` is always 1.0/0.0 and is what pass@k is computed from.
+    max_output_bytes caps each command's output shown to the model (head + tail kept);
+    long-horizon runs want it smaller so 100 turns fit in the context window.
+    """
+    if not 0.0 <= partial_credit < 1.0:
+        raise ValueError(f"partial_credit must be in [0, 1), got {partial_credit}")
     t0 = time.time()
     max_turns = task.max_turns or max_turns
     cmd_timeout = task.command_timeout or command_timeout
     record: dict[str, Any] = {"task_id": task.id, "sample_idx": sample_idx, "model": model_name}
 
-    async with session(pool, command_timeout=cmd_timeout) as sb:
+    async with session(pool, command_timeout=cmd_timeout, max_output_bytes=max_output_bytes) as sb:
         setup = await prepare(sb, task)
         if setup.exit_code != 0:
             record.update(reward=None, finish="setup_failed", error=setup.output[-1000:], messages=[], turn_meta=[])
@@ -112,8 +124,19 @@ async def run_episode(
 
         passed, vres = await verify(sb, task)
 
+    milestones = parse_milestones(vres.output)
+    frac = milestone_fraction(milestones)
+    if passed:
+        reward = 1.0
+    elif partial_credit > 0 and frac is not None:
+        reward = partial_credit * frac
+    else:
+        reward = 0.0
     record.update(
-        reward=None if finish == "llm_error" else float(passed),
+        reward=None if finish == "llm_error" else reward,
+        solved=None if finish == "llm_error" else float(passed),
+        milestones=milestones,
+        milestone_frac=frac,
         finish=finish,
         error=error,
         n_turns=len(turn_meta),

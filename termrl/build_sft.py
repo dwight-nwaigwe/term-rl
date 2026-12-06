@@ -17,7 +17,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from .rollout import read_jsonl
+from .rollout import read_jsonl, solved
 
 
 def build(
@@ -38,7 +38,7 @@ def build(
     n_traj = n_examples = n_skipped_easy = 0
     with out.open("w") as f:
         for tid, recs in sorted(by_task.items()):
-            wins = [r for r in recs if r["reward"] == 1.0 and (r["finish"] == "submitted" or not require_submit)]
+            wins = [r for r in recs if solved(r) == 1.0 and (r["finish"] == "submitted" or not require_submit)]
             if not wins:
                 continue
             if skip_easy and len(wins) == len(recs) and len(recs) > 1:

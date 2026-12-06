@@ -14,7 +14,14 @@ dppo (configs/dppo.yaml), the algorithm tmax uses
 Both: vLLM is stopped before training so they can share one GPU; re-running the
 same command resumes after the last finished iteration.
 
-Usage:  python -m termrl.iterate configs/default.yaml   |   configs/dppo.yaml
+Long-horizon options (see configs/long.yaml)
+  partial_credit    reward unsolved episodes with partial_credit x fraction of verify.sh milestones
+  max_output_bytes  cap on each command's output, so many turns fit in the context window
+  curriculum        DPPO only: mix `train_tasks` with `curriculum.long_tasks`, moving the share of
+                    long tasks per batch linearly from long_fraction_start to long_fraction_end.
+                    For expert iteration the long tasks are simply added to the training set.
+
+Usage:  python -m termrl.iterate configs/default.yaml   |   configs/dppo.yaml   |   configs/long.yaml
 """
 
 from __future__ import annotations
@@ -56,7 +63,10 @@ def make_server(cfg: dict, model: str, it_dir: Path, lora_path: str | None = Non
 
 def collect(cfg: dict, server: VLLMServer, it_dir: Path, train_tasks, eval_tasks, pool, logprobs: bool = False) -> dict:
     llm = make_llm(server.base_url, server.served_name, no_thinking=cfg.get("no_thinking", False), logprobs=logprobs)
-    ep = dict(max_turns=cfg["max_turns"], max_tokens=cfg["max_tokens"], command_timeout=cfg["command_timeout"], model_name=str(it_dir))
+    ep = dict(
+        max_turns=cfg["max_turns"], max_tokens=cfg["max_tokens"], command_timeout=cfg["command_timeout"], model_name=str(it_dir),
+        partial_credit=cfg.get("partial_credit", 0.0), max_output_bytes=cfg.get("max_output_bytes", 8000),
+    )
     out = {}
     with server:
         if eval_tasks:
@@ -129,11 +139,44 @@ def task_batch(order: list, i: int, n: int) -> list:
     return [order[(i * n + j) % len(order)] for j in range(n)]
 
 
-def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool) -> str:
+def long_fraction(cfg: dict, i: int) -> float:
+    c = cfg.get("curriculum") or {}
+    start = c.get("long_fraction_start", 0.0)
+    end = c.get("long_fraction_end", start)
+    n = cfg["iterations"]
+    return start if n <= 1 else start + (end - start) * i / (n - 1)
+
+
+def curriculum_batch(short: list, long: list, cfg: dict, i: int, n: int) -> list:
+    """Batch i: about long_fraction(i) * n long tasks, the rest short; no task twice in a batch.
+
+    Each pool is cycled through in order across iterations, so every task gets used before any repeats.
+    If one pool is too small for its share, the other fills the gap.
+    """
+    if not long:
+        return task_batch(short, i, n)
+    if not short:
+        return task_batch(long, i, n)
+    n = min(n, len(short) + len(long))
+    long_used = short_used = 0
+    for j in range(i + 1):
+        n_long = min(round(long_fraction(cfg, j) * n), len(long))
+        n_short = min(n - n_long, len(short))
+        n_long = n - n_short  # top up from the long pool if the short pool is too small
+        if j < i:
+            long_used, short_used = long_used + n_long, short_used + n_short
+    picked = [long[(long_used + k) % len(long)] for k in range(n_long)]
+    picked += [short[(short_used + k) % len(short)] for k in range(n_short)]
+    return picked
+
+
+def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=()) -> str:
     d = cfg["dppo"]
     base = cfg["base_model"]
     order = list(train_tasks)
     random.Random(cfg.get("seed", 0)).shuffle(order)
+    long_order = list(long_tasks)
+    random.Random(cfg.get("seed", 0) + 1).shuffle(long_order)
     eval_every = cfg.get("eval_every", 5)
 
     start_it, state = last_done(run_dir, cfg["iterations"])
@@ -145,9 +188,11 @@ def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool) -> str:
         it_dir = run_dir / f"iter_{i}"
         it_dir.mkdir(exist_ok=True)
         t0 = time.time()
-        batch = task_batch(order, i, d["tasks_per_iter"])
+        batch = curriculum_batch(order, long_order, cfg, i, d["tasks_per_iter"])
         do_eval = bool(eval_tasks) and i % eval_every == 0
-        print(f"\n######## DPPO iteration {i}: adapter={adapter}, {len(batch)} tasks x {cfg['k']}", flush=True)
+        n_long = len({t.id for t in long_order} & {t.id for t in batch})
+        extra = f" ({n_long} long)" if long_order else ""
+        print(f"\n######## DPPO iteration {i}: adapter={adapter}, {len(batch)} tasks{extra} x {cfg['k']}", flush=True)
         res = collect(cfg, make_server(cfg, base, it_dir, lora_path=adapter, rl=True), it_dir,
                       batch, eval_tasks if do_eval else [], pool, logprobs=True)
 
@@ -203,16 +248,24 @@ def main() -> None:
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     metrics = run_dir / "metrics.jsonl"
 
-    train_tasks = load_tasks(*cfg["train_tasks"])
+    train_tasks = load_tasks(*cfg["train_tasks"]) if cfg.get("train_tasks") else []
+    long_dirs = (cfg.get("curriculum") or {}).get("long_tasks") or []
+    long_tasks = load_tasks(*long_dirs) if long_dirs else []
     eval_tasks = load_tasks(*cfg["eval_tasks"]) if cfg.get("eval_tasks") else []
-    overlap = {t.id for t in train_tasks} & {t.id for t in eval_tasks}
-    if overlap:
-        sys.exit(f"train and eval tasks overlap: {sorted(overlap)[:5]}")
-    print(f"{algo}: {len(train_tasks)} train tasks, {len(eval_tasks)} eval tasks")
+    for name, a, b in [("train", train_tasks, eval_tasks), ("curriculum.long_tasks", long_tasks, eval_tasks),
+                       ("train and curriculum.long_tasks", train_tasks, long_tasks)]:
+        overlap = {t.id for t in a} & {t.id for t in b}
+        if overlap:
+            sys.exit(f"{name} overlap{'' if 'and' in name else ' with eval tasks'}: {sorted(overlap)[:5]}")
+    if not train_tasks and not long_tasks:
+        sys.exit("no training tasks: set train_tasks and/or curriculum.long_tasks")
+    print(f"{algo}: {len(train_tasks)} train tasks, {len(long_tasks)} long train tasks, {len(eval_tasks)} eval tasks")
     pool = UserPool(cfg["concurrency"])
 
-    runner = run_dppo if algo == "dppo" else run_expert_iteration
-    model_path = runner(cfg, run_dir, metrics, train_tasks, eval_tasks, pool)
+    if algo == "dppo":
+        model_path = run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks)
+    else:
+        model_path = run_expert_iteration(cfg, run_dir, metrics, train_tasks + long_tasks, eval_tasks, pool)
 
     final_dir = run_dir / "final"
     final_dir.mkdir(exist_ok=True)

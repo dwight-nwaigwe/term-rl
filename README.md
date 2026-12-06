@@ -10,7 +10,7 @@ on RunPod GPUs. RunPod is a rentable GPU resource which I use since I do not hav
 | | tmax | termrl |
 |---|---|---|
 | Task sandbox | Docker / Podman / Apptainer containers, or Daytona | **No containers.** Each episode runs as its own unprivileged Linux user in a private directory |
-| Task data | LLM-generated tasks with verifiers (TMax-15K) | LLM-generated tasks with verifiers (`generate_tasks.py`), plus 13 hand-written seed tasks |
+| Task data | LLM-generated tasks with verifiers (TMax-15K) | LLM-generated tasks with verifiers (`generate_tasks.py`), plus 13 hand-written seed tasks and 2 hand-written long-horizon tasks |
 | Training | SFT, then DPPO RL on multi-node clusters (Beaker) | Optional SFT warm start, then **expert iteration** or **DPPO** (LoRA) on 1 GPU |
 | Serving / eval | vLLM + Harbor | vLLM + a built-in agent loop, reporting pass@k |
 
@@ -137,6 +137,67 @@ What to watch in `runs/dppo/metrics.jsonl` (`dppo_steps`) or the log:
 
 Each iteration restarts vLLM. `--enforce-eager` in `configs/dppo.yaml` keeps that to about a minute.
 
+## 8. Long-horizon tasks
+
+The seed tasks and the default generator levels are short: an expert solves most of them in 1–10 commands. Long-horizon training needs tasks that **can't** be solved by one script written up front, plus training settings that leave room for many turns. This section is the whole workflow.
+
+### What makes a task long
+
+Size doesn't: a big input file is still solved by one script. What forces many turns is:
+* **discovery**: the agent must look before it can act (which file is wrong, which commit broke the build);
+* **dependencies**: later steps need what earlier steps found;
+* **chained problems**: each fault only shows up once the previous one is fixed;
+* **several requirements** that must all hold at the end (output correct *and* test added *and* committed on a branch).
+
+`tasks/long_seed/` has two hand-written examples, used as a held-out long-horizon eval set:
+* `broken-nightly-pipeline`: a git repo whose `make report` fails. Fixing the Makefile reveals a crash on `1,234.50` amounts, and fixing that reveals rows silently dropped for stray whitespace. Then the agent adds a regression test that must fail on the original code, and commits on a branch.
+* `inventory-migration`: a SQLite migration fails on duplicate SKUs. The agent has to read a data-policy doc to merge duplicates correctly (including ones that only match after normalising case and whitespace), apply the migration, then fix a report script that the migration's column rename breaks.
+
+### Milestones and partial credit
+
+A long task's `verify.sh` prints one line per sub-goal, and checks all of them before exiting:
+
+```
+MILESTONE make_runs PASS
+MILESTONE report_correct FAIL
+MILESTONE regression_test FAIL
+MILESTONE branch_commit FAIL
+```
+
+The exit code still decides whether the task is solved (`solved` in rollout records, used for pass@k). With `partial_credit: 0.5` (or `--partial-credit 0.5` for `termrl.rollout`), an unsolved episode's reward is `0.5 × fraction of milestones passed`. That matters for DPPO: it only learns from tasks whose `k` attempts got different rewards, and a small model rarely solves a long task outright. `validate` checks that every milestone passes after the reference solution; `--min-milestones N` requires at least N.
+
+### Workflow
+
+```bash
+# 1. check the hand-written long tasks (also done by scripts/runpod_setup.sh)
+uv run python -m termrl.tasks validate tasks/long_seed --min-milestones 3
+
+# 2. generate long tasks (2-3 domains each, max_turns: 100, >= 3 milestones)
+uv run python -m termrl.generate_tasks --difficulty long --n 100 --out tasks/generated_long
+
+# 3. measure them: the teacher attempts each task, then keep tasks it solves in >= 20 turns
+uv run python -m termrl.rollout --tasks tasks/generated_long --k 4 --max-turns 100 \
+    --out runs/horizon/probe.jsonl \
+    --base-url "$TEACHER_BASE_URL" --model "$TEACHER_MODEL" --api-key-env TEACHER_API_KEY
+uv run python -m termrl.horizon runs/horizon/probe.jsonl --tasks tasks/generated_long --min-turns 20 --move
+
+# 4. warm-start on the teacher's successful long trajectories (step 5 above, with
+#    --max-length 32768 for train_sft), then train with the curriculum config
+tmux new -s train 'uv run python -m termrl.iterate configs/long.yaml 2>&1 | tee runs/long.log'
+```
+
+`termrl.horizon` prints each task's solve rate, median turns of solved episodes, how often episodes hit `max_turns`, and mean milestone fraction. It moves tasks that are too short to `_short/` and tasks the teacher can't solve to `_unsolved/` (the loader ignores directories starting with `_`). Expect a large share of generated long tasks to be rejected. Read 10–20 of the kept ones before training: long verifiers have more ways to be fooled.
+
+### What `configs/long.yaml` changes
+
+* `max_turns: 100` (a task can lower it in `task.yaml`), `max_tokens: 768` per reply, `max_output_bytes: 3000` per command (head and tail are kept), and a 32K context (`vllm.max_model_len`, `dppo.max_length`). Episodes that overflow the context end with `finish: context_length` and are still verified.
+* `partial_credit: 0.5`.
+* `curriculum`: each DPPO batch mixes `train_tasks` (short) with `curriculum.long_tasks`, moving from 25% to 75% long over the run. Each pool is cycled through without repeats within a batch. With `algorithm: expert_iteration` the long tasks are just added to the training set.
+
+What to watch: the rollout summaries now include `median_turns_solved`, `milestone_frac` and `mean_reward`. Early on, `milestone_frac` should rise before `pass@1` does. If `finishes` shows many `context_length`, lower `max_output_bytes` or `max_tokens`. If DPPO logs many `dropped_too_long` samples, raise `dppo.max_length` (memory permitting).
+
+Cost: DPPO trains one sample per assistant turn, each with the full prompt so far, so a 100-turn episode costs far more than a 5-turn one. Start with a smaller `tasks_per_iter` if iterations are too slow.
+
 ## Task format
 
 ```
@@ -157,6 +218,7 @@ Rules for good verifiers:
 * Recompute expected answers independently: regenerate the input data with the same seed rather than reading files the agent could edit.
 * Accept any correct solution, not just the reference one.
 * Use `python3 -I` so files in the agent's directory can't hijack Python imports.
+* For multi-step tasks, print `MILESTONE <name> PASS|FAIL` for each sub-goal and check all of them before exiting (see [Long-horizon tasks](#8-long-horizon-tasks)).
 
 ## How the sandbox works
 
@@ -180,7 +242,8 @@ termrl/sandbox.py         per-episode users, command execution
 termrl/tasks.py           task loading + validation
 termrl/agent.py           prompt, action parsing, episode loop
 termrl/rollout.py         k attempts per task, pass@k summary
-termrl/generate_tasks.py  teacher-generated tasks + validation
+termrl/generate_tasks.py  teacher-generated tasks + validation (--difficulty long for long-horizon tasks)
+termrl/horizon.py         measure how many turns tasks really take; keep the long ones
 termrl/build_sft.py       successful trajectories -> prompt/completion SFT data
 termrl/train_sft.py       TRL + PEFT LoRA training, adapter merge
 termrl/vllm_server.py     start/stop vLLM
@@ -190,9 +253,11 @@ termrl/train_dppo.py      one DPPO update on a LoRA adapter
 termrl/merge.py           merge a LoRA adapter into its base model
 configs/default.yaml      expert-iteration settings
 configs/dppo.yaml         DPPO settings
+configs/long.yaml         long-horizon DPPO: 100 turns, 32K context, partial credit, curriculum
 scripts/runpod_setup.sh   one-time pod setup
 scripts/serve.sh          serve a model with vLLM
 tasks/seed/               13 hand-written held-out tasks
+tasks/long_seed/          2 hand-written held-out long-horizon tasks with milestones
 tests/                    full loop with a scripted fake model + DPPO math (no GPU needed)
 ```
 

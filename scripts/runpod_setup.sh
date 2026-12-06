@@ -43,6 +43,7 @@ chmod 700 /root 2>/dev/null || true
 echo "== Self-test"
 uv run python -m termrl.sandbox selftest
 uv run python -m termrl.tasks validate tasks/seed --users 8
+uv run python -m termrl.tasks validate tasks/long_seed --users 8 --min-milestones 3
 
 cat <<EOF
 

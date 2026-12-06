@@ -23,6 +23,7 @@ import time
 from collections import Counter, defaultdict
 from math import comb
 from pathlib import Path
+from statistics import median
 
 from .agent import ChatModel, run_episode
 from .sandbox import UserPool
@@ -42,16 +43,27 @@ def pass_at_k(n: int, c: int, k: int) -> float:
     return 1.0 - comb(n - c, k) / comb(n, k)
 
 
+def solved(r: dict) -> float:
+    """1.0/0.0. Older records have no `solved` field; there reward is binary."""
+    s = r.get("solved")
+    return float(s) if s is not None else float(r.get("reward") == 1.0)
+
+
 def summarize(records: list[dict]) -> dict:
     by_task: dict[str, list[float]] = defaultdict(list)
     finishes = Counter()
-    turns = []
+    turns, win_turns, rewards, fracs = [], [], [], []
     for r in records:
         finishes[r.get("finish")] += 1
         if r.get("reward") is None:
             continue
-        by_task[r["task_id"]].append(r["reward"])
+        by_task[r["task_id"]].append(solved(r))
         turns.append(r.get("n_turns", 0))
+        rewards.append(r["reward"])
+        if solved(r):
+            win_turns.append(r.get("n_turns", 0))
+        if r.get("milestone_frac") is not None:
+            fracs.append(r["milestone_frac"])
     if not by_task:
         return {"n_tasks": 0, "n_episodes": 0, "finishes": dict(finishes)}
     n_min = min(len(v) for v in by_task.values())
@@ -64,6 +76,12 @@ def summarize(records: list[dict]) -> dict:
         "mean_turns": sum(turns) / len(turns),
         "finishes": dict(finishes),
     }
+    if win_turns:
+        out["median_turns_solved"] = float(median(win_turns))
+    if fracs:
+        out["milestone_frac"] = sum(fracs) / len(fracs)
+    if any(x not in (0.0, 1.0) for x in rewards):
+        out["mean_reward"] = sum(rewards) / len(rewards)
     if n_min > 1:
         out[f"pass@{n_min}"] = sum(pass_at_k(len(v), int(sum(v)), n_min) for v in by_task.values()) / len(by_task)
     return out
@@ -109,7 +127,7 @@ async def run_rollouts(
                 f.write(json.dumps(rec) + "\n")
             results.append(rec)
             counter["n"] += 1
-            counter["ok"] += int(rec.get("reward") == 1.0)
+            counter["ok"] += int(solved(rec) == 1.0) if rec.get("reward") is not None else 0
             n = counter["n"]
             if n % 10 == 0 or n == len(jobs):
                 print(f"  {n}/{len(jobs)} episodes, {counter['ok']} solved, {time.time() - t0:.0f}s", flush=True)
@@ -137,6 +155,9 @@ def main() -> None:
     ap.add_argument("--max-turns", type=int, default=20)
     ap.add_argument("--max-tokens", type=int, default=2048, help="per reply")
     ap.add_argument("--command-timeout", type=float, default=60)
+    ap.add_argument("--partial-credit", type=float, default=0.0,
+                    help="reward for an unsolved episode = this x fraction of verify.sh milestones passed (0 = binary reward)")
+    ap.add_argument("--max-output-bytes", type=int, default=8000, help="cap on each command's output shown to the model")
     ap.add_argument("--fresh", action="store_true", help="overwrite --out instead of resuming")
     ap.add_argument("--summarize", metavar="JSONL", help="only print the summary of an existing file")
     add_llm_args(ap)
@@ -158,6 +179,7 @@ def main() -> None:
             k=args.k, out_path=args.out, resume=not args.fresh,
             max_turns=args.max_turns, temperature=args.temperature, max_tokens=args.max_tokens,
             command_timeout=args.command_timeout, model_name=args.model,
+            partial_credit=args.partial_credit, max_output_bytes=args.max_output_bytes,
         )
     )
     print_summary(summarize(records), args.out)

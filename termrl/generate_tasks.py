@@ -10,6 +10,14 @@ Example
 export TEACHER_BASE_URL=https://api.openai.com/v1 TEACHER_MODEL=gpt-4.1 TEACHER_API_KEY=sk-...
 python -m termrl.generate_tasks --n 300 --out tasks/generated \
     --base-url "$TEACHER_BASE_URL" --model "$TEACHER_MODEL" --api-key-env TEACHER_API_KEY
+
+# Long-horizon tasks only (multi-stage, 30+ commands, verify.sh reports milestones)
+python -m termrl.generate_tasks --difficulty long --n 100 --out tasks/generated_long
+
+Long tasks combine 2-3 domains and skills, get `max_turns` in task.yaml, and must
+report at least --min-milestones milestones (see termrl/tasks.py). Validation only
+proves a task is solvable; run termrl.horizon afterwards to keep the ones that
+really take many turns.
 """
 
 from __future__ import annotations
@@ -54,7 +62,24 @@ DIFFICULTY = {
     "easy": "solvable with 1-3 commands by someone comfortable with the shell",
     "medium": "needs 4-10 commands combining several tools, or a short script",
     "hard": "needs investigation, several steps and a script of 30+ lines or careful debugging",
+    "long": "a realistic multi-stage job that needs 30+ commands; see the LONG TASK rules below",
 }
+DEFAULT_WEIGHTS = {"easy": 3, "medium": 4, "hard": 3, "long": 0}  # long only when asked for
+
+LONG_RULES = """
+LONG TASK rules (this task must take an expert 30+ shell commands, and must NOT be solvable by one script written up front):
+- Discovery: the agent must inspect files, logs, history or program output to find information it needs. The instruction must not reveal it (which file is wrong, which commit broke things, what a value is).
+- Dependencies: later steps need what earlier steps found (a path read from a config, a column name found in a log, a hash from git history, a value computed by an intermediate step).
+- Chained problems: setup_sh plants 2-4 separate problems, where each one only becomes visible after the previous one is fixed (e.g. a build error hides a data bug, which hides a rounding bug).
+- Several requirements: the end state must satisfy 3+ independent requirements across different files or tools (e.g. output file correct AND a test added AND a commit made AND a config updated).
+- Build a small realistic world in setup_sh: a project directory with several files (code, configs, data, git history) rather than one input file.
+- Keep it feasible: no internet, no root, deterministic, each command finishes in seconds.
+- verify_sh must print one line per sub-goal, exactly `MILESTONE <name> PASS` or `MILESTONE <name> FAIL` (name: short, no spaces), for 3 to 8 sub-goals. It must check and print EVERY milestone on every run (do not exit at the first failure), then exit 0 only if all pass. No milestone should pass on the initial state, and milestones must not be passable by trivial edits (e.g. an empty test file must not count as "added a test").
+"""
+
+LONG_EXAMPLE = """
+Example of the right scale (do not copy it): "The weekly export in reports/ broke after last week's refactor. `make export` must produce out/weekly.json again. Find which commit broke it, fix the bug without reverting the refactor, add a regression test under tests/, and commit on a branch hotfix/export." setup_sh builds a git repo with several commits, a Makefile, a 3-stage Python pipeline and a test suite, and plants a renamed path in the Makefile, a parsing bug that drops rows with a trailing space, and a timezone bug that only shows once the first two are fixed. verify_sh prints milestones such as make_ok, output_correct, regression_test, branch_commit, main_untouched.
+"""
 
 PROMPT = """You design training tasks for an AI agent that operates a Linux bash shell as an UNPRIVILEGED user (no root, no sudo, no apt, no Docker). Available tools: coreutils, bash, python3 (standard library only), git, sqlite3, jq, tar, gzip, zip/unzip, make, diffutils, bc. Assume there is NO internet access.
 
@@ -72,15 +97,29 @@ Return ONLY a JSON object (no markdown fences) with these string keys:
 "verify_sh": bash script run in the starting directory AFTER the agent finishes. Exit 0 only if the task is solved, non-zero otherwise, printing a short reason on failure. It must fail on the initial state. Never trust files the agent could edit to compute the expected answer: recompute expected values independently (e.g. regenerate the input data inside verify_sh with the same seed). Accept any correct solution, not only the reference one (ignore trailing whitespace, accept any order unless the instruction requires one). Use `python3 -I` for Python-based checks."""
 
 
-def sample_spec(rng: random.Random) -> dict:
-    diff = rng.choices(list(DIFFICULTY), weights=[3, 4, 3])[0]
+def sample_spec(rng: random.Random, difficulties: list[str] | None = None) -> dict:
+    levels = difficulties or [d for d, w in DEFAULT_WEIGHTS.items() if w > 0]
+    weights = [DEFAULT_WEIGHTS[d] or 1 for d in levels]
+    diff = rng.choices(levels, weights=weights)[0]
+    if diff == "long":  # long jobs cross tools: combine 2-3 domains and skills
+        n = rng.choice([2, 3])
+        domains, skills = rng.sample(DOMAINS, n), rng.sample(SKILLS, n)
+    else:
+        domains, skills = [rng.choice(DOMAINS)], [rng.choice(SKILLS)]
     return {
-        "domain": rng.choice(DOMAINS),
-        "skill": rng.choice(SKILLS),
+        "domain": " + ".join(domains),
+        "skill": " + ".join(skills),
         "persona": rng.choice(PERSONAS),
         "difficulty": diff,
         "difficulty_desc": DIFFICULTY[diff],
     }
+
+
+def build_prompt(spec: dict) -> str:
+    prompt = PROMPT.format(**spec)
+    if spec["difficulty"] == "long":
+        prompt += "\n" + LONG_RULES + LONG_EXAMPLE
+    return prompt
 
 
 def parse_json(text: str) -> dict:
@@ -107,13 +146,16 @@ def parse_json(text: str) -> dict:
     return obj
 
 
-def write_task(obj: dict, spec: dict, out: Path) -> Path:
+def write_task(obj: dict, spec: dict, out: Path, max_turns: int | None = None) -> Path:
     slug = re.sub(r"[^a-z0-9-]+", "-", obj["slug"].lower()).strip("-")[:50] or "task"
     digest = hashlib.sha1(obj["instruction"].encode()).hexdigest()[:8]
     tid = f"{slug}-{digest}"
     d = out / tid
     d.mkdir(parents=True, exist_ok=True)
-    meta = {"id": tid, "instruction": obj["instruction"].strip(), "tags": [spec["difficulty"], spec["domain"], spec["skill"]]}
+    tags = [spec["difficulty"], *spec["domain"].split(" + "), *spec["skill"].split(" + ")]
+    meta = {"id": tid, "instruction": obj["instruction"].strip(), "tags": tags}
+    if max_turns:
+        meta["max_turns"] = max_turns
     (d / "task.yaml").write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=100))
     (d / "setup.sh").write_text(obj["setup_sh"].rstrip() + "\n")
     (d / "solution.sh").write_text(obj["solution_sh"].rstrip() + "\n")
@@ -127,17 +169,23 @@ async def generate(args) -> None:
     out.mkdir(parents=True, exist_ok=True)
     llm = make_llm(args.base_url, args.model, args.api_key_env, args.no_thinking, max_tokens_field=args.max_tokens_field)
     pool = UserPool(args.users)
+    difficulties = [x.strip() for x in args.difficulty.split(",")] if args.difficulty else None
+    for x in difficulties or []:
+        if x not in DIFFICULTY:
+            raise SystemExit(f"unknown difficulty {x!r}; choose from {sorted(DIFFICULTY)}")
     sem = asyncio.Semaphore(args.concurrency)
     stats = {"ok": 0, "bad_json": 0, "invalid": 0}
 
     async def one(i: int):
         rng = random.Random(args.seed * 1_000_003 + i)
-        spec = sample_spec(rng)
+        spec = sample_spec(rng, difficulties)
+        is_long = spec["difficulty"] == "long"
         obj = None
         async with sem:
             for attempt in range(1 + args.retries):
                 try:
-                    reply = await llm.chat([{"role": "user", "content": PROMPT.format(**spec)}], temperature=args.temperature, max_tokens=args.max_tokens)
+                    max_tokens = args.max_tokens or (16000 if is_long else 6000)
+                    reply = await llm.chat([{"role": "user", "content": build_prompt(spec)}], temperature=args.temperature, max_tokens=max_tokens)
                     obj = parse_json(reply.text)
                     break
                 except Exception as e:  # noqa: BLE001
@@ -146,8 +194,8 @@ async def generate(args) -> None:
         if obj is None:
             stats["bad_json"] += 1
             return
-        d = write_task(obj, spec, out)
-        ok, why = await validate_task(load_task(d), pool)
+        d = write_task(obj, spec, out, max_turns=args.long_max_turns if is_long else None)
+        ok, why = await validate_task(load_task(d), pool, min_milestones=args.min_milestones if is_long else 0)
         if ok:
             stats["ok"] += 1
             print(f"[{i}] OK      {d.name}", flush=True)
@@ -174,7 +222,11 @@ def main() -> None:
     ap.add_argument("--users", type=int, default=8, help="sandbox users for validation")
     ap.add_argument("--retries", type=int, default=2, help="extra teacher requests when a reply can't be parsed")
     ap.add_argument("--temperature", type=float, default=1.0)
-    ap.add_argument("--max-tokens", type=int, default=6000)
+    ap.add_argument("--max-tokens", type=int, default=None, help="teacher reply limit (default 6000, or 16000 for long tasks)")
+    ap.add_argument("--difficulty", default=None,
+                    help="comma-separated levels to generate, e.g. long or medium,hard (default: easy,medium,hard at 3:4:3)")
+    ap.add_argument("--long-max-turns", type=int, default=100, help="max_turns written into long tasks' task.yaml")
+    ap.add_argument("--min-milestones", type=int, default=3, help="milestones a long task's verify.sh must report")
     add_llm_args(ap)
     ap.set_defaults(
         base_url=os.environ.get("TEACHER_BASE_URL", "https://api.openai.com/v1"),

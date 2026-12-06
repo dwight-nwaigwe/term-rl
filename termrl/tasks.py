@@ -8,12 +8,26 @@ A task is a directory containing:
     verify.sh     exits 0 iff the task is solved; runs after the agent finishes
 
 Directories whose name starts with "_" (e.g. _rejected) are ignored.
+
+Milestones (optional, for long-horizon tasks)
+---------------------------------------------
+verify.sh may print one line per sub-goal:
+
+    MILESTONE <name> PASS
+    MILESTONE <name> FAIL
+
+They are used for partial credit (see `partial_credit` in agent.run_episode) and
+are checked by `validate`: after the reference solution every milestone must PASS.
+A verify.sh with milestones should check all of them before exiting, so the
+agent gets credit for every sub-goal it reached, not just the ones before the
+first failure. The exit code still decides whether the task is solved.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -73,6 +87,20 @@ def load_tasks(*roots: str | Path) -> list[Task]:
     return sorted(tasks.values(), key=lambda t: t.id)
 
 
+MILESTONE_RE = re.compile(r"^MILESTONE\s+(\S+)\s+(PASS|FAIL)\s*$", re.M)
+
+
+def parse_milestones(output: str) -> dict[str, bool]:
+    """Milestone name -> passed, from verify.sh output. A name reported twice keeps its last value."""
+    return {name: status == "PASS" for name, status in MILESTONE_RE.findall(output)}
+
+
+def milestone_fraction(milestones: dict[str, bool]) -> float | None:
+    if not milestones:
+        return None
+    return sum(milestones.values()) / len(milestones)
+
+
 async def prepare(sb: Sandbox, task: Task, timeout: float = 180) -> CommandResult:
     if not task.setup.strip():
         return CommandResult(0, "")
@@ -85,17 +113,22 @@ async def verify(sb: Sandbox, task: Task, timeout: float = 180) -> tuple[bool, C
     return (res.exit_code == 0 and not res.timed_out), res
 
 
-async def validate_task(task: Task, pool: UserPool) -> tuple[bool, str]:
-    """A valid task: setup succeeds, verify FAILS before solving, PASSES after the reference solution."""
+async def validate_task(task: Task, pool: UserPool, min_milestones: int = 0) -> tuple[bool, str]:
+    """A valid task: setup succeeds, verify FAILS before solving, PASSES after the reference solution.
+
+    If verify.sh prints milestones, every one must PASS after the reference solution and
+    the same set must be reported before it. `min_milestones` requires at least that many.
+    """
     if not task.solution:
         return False, "no solution.sh"
     async with session(pool) as sb:
         res = await prepare(sb, task)
         if res.exit_code != 0:
             return False, f"setup failed (exit {res.exit_code}): {res.output[-500:]}"
-        ok, _ = await verify(sb, task)
+        ok, vres0 = await verify(sb, task)
         if ok:
             return False, "verify passes before the task is solved"
+        before = parse_milestones(vres0.output)
     async with session(pool) as sb:
         await prepare(sb, task)
         sol = await sb.run_script(task.solution, timeout=300)
@@ -104,13 +137,27 @@ async def validate_task(task: Task, pool: UserPool) -> tuple[bool, str]:
         ok, vres = await verify(sb, task)
         if not ok:
             return False, f"verify fails after reference solution: {vres.output[-500:]}"
+    after = parse_milestones(vres.output)
+    if len(after) < min_milestones:
+        return False, f"verify reports {len(after)} milestones, need at least {min_milestones}"
+    if after:
+        failed = [n for n, ok in after.items() if not ok]
+        if failed:
+            return False, f"milestones fail after reference solution: {failed}"
+        if set(before) != set(after):
+            return False, f"verify reports different milestones before ({sorted(before)}) and after ({sorted(after)}) solving; print every milestone on every run"
+        if all(before.values()):
+            return False, "every milestone passes before the task is solved"
+        return True, f"ok ({len(after)} milestones, {sum(before.values())} pass initially)"
     return True, "ok"
 
 
-async def validate_many(tasks: list[Task], pool: UserPool, move_invalid_to: Path | None = None) -> list[tuple[Task, bool, str]]:
+async def validate_many(
+    tasks: list[Task], pool: UserPool, move_invalid_to: Path | None = None, min_milestones: int = 0
+) -> list[tuple[Task, bool, str]]:
     async def one(t: Task):
         try:
-            ok, why = await validate_task(t, pool)
+            ok, why = await validate_task(t, pool, min_milestones)
         except Exception as e:  # noqa: BLE001
             ok, why = False, f"error: {e!r}"
         print(f"[{'PASS' if ok else 'FAIL'}] {t.id}: {why}", flush=True)
@@ -134,12 +181,13 @@ def main() -> None:
     v.add_argument("dirs", nargs="+")
     v.add_argument("--users", type=int, default=8, help="sandbox users to use (= parallelism)")
     v.add_argument("--move-invalid", type=Path, default=None, help="move invalid tasks into this dir")
+    v.add_argument("--min-milestones", type=int, default=0, help="require verify.sh to report at least this many milestones")
     args = ap.parse_args()
     tasks = load_tasks(*args.dirs)
     print(f"Validating {len(tasks)} tasks")
 
     async def run():
-        results = await validate_many(tasks, UserPool(args.users), args.move_invalid)
+        results = await validate_many(tasks, UserPool(args.users), args.move_invalid, args.min_milestones)
         return all(ok for _, ok, _ in results)
 
     raise SystemExit(0 if asyncio.run(run()) else 1)

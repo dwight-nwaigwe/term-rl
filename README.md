@@ -1,4 +1,4 @@
-# termrl- a repository for understanding training on terminal tasks
+# termrl- a repository for understanding training on terminal tasks, short and long-horizon
 
 Train a small open model to use a Linux terminal, on **one RunPod GPU pod**.
 

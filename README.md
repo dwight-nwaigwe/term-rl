@@ -118,7 +118,7 @@ The merged model is the next iteration's starting point. Metrics go to `runs/exp
 
 What to watch: eval `pass@1` should rise over iterations, and train `solved_any` tells you how much signal there is. If `solved_any` is near 0, warm-start first or use easier tasks. If it's near 1, generate harder tasks.
 
-## 7. (Alternative to 6) DPPO, the RL algorithm tmax uses
+## 7. (Alternative to 6) Divergence Proximal Policy Optimization (DPPO)
 
 ```bash
 # edit base_model in configs/dppo.yaml first (e.g. your warm-start model)

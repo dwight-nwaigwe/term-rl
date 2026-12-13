@@ -72,8 +72,8 @@ uv run python -m termrl.generate_tasks --n 295 --start 5 --out tasks/generated \
 
 Each task comes from a randomly drawn domain × skill × persona × difficulty, and then gets **executed**. A task is kept only if:
 * its setup runs;
-* its verifier fails before the task is solved;
-* its verifier passes after the teacher's reference solution.
+* its verifier returns a failing exit code before the task is started (i.e.;
+* its verifier returns a passing exit code for the teacher's reference solution.
 
 Expect a fair share of tasks to be rejected; the reasons are in `tasks/generated/_rejected/*/rejected_reason.txt`. Add more with `--start 300 --n 300`.
 

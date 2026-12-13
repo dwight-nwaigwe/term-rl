@@ -41,7 +41,7 @@ source /etc/profile.d/termrl.sh
 The setup script:
 * installs the tools agents use in tasks (git, jq, sqlite3, make, ...);
 * installs `uv` and the Python env;
-* creates 32 sandbox users;
+* creates 32 sandbox users (each corresponding to an espisode);
 * locks `/workspace`, the repo and `/root` so sandbox users can't read your secrets or the task solutions;
 * runs a self-test and validates the seed tasks.
 

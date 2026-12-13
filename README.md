@@ -10,7 +10,7 @@ on RunPod GPUs. RunPod is a rentable GPU resource which I use since I do not hav
 | | tmax | termrl |
 |---|---|---|
 | Task sandbox | Docker / Podman / Apptainer containers, or Daytona | **No containers.** Each episode runs as its own unprivileged Linux user in a private directory |
-| Task data | LLM-generated tasks with verifiers (TMax-15K) | LLM-generated tasks with verifiers (`generate_tasks.py`), plus 13 hand-written seed tasks and 2 hand-written long-horizon tasks |
+| Task data | LLM-generated tasks with verifiers (TMax-15K) | LLM-generated tasks with verifiers (`generate_tasks.py`), plus a test set of 13 tasks and 2 long-horizon tasks |
 | Training | SFT, then DPPO RL on multi-node clusters (Beaker) | Optional SFT warm start, then **expert iteration** or **DPPO**  on 1 GPU |
 | Serving / eval | vLLM + Harbor | vLLM + a built-in agent loop, reporting pass@k |
 
@@ -43,7 +43,7 @@ The setup script:
 * installs `uv` and the Python env;
 * creates 32 sandbox users (each corresponding to an espisode);
 * locks `/workspace`, the repo and `/root` so sandbox users can't read your secrets or the task solutions;
-* runs a self-test and validates the seed tasks.
+* runs a self-test and validates the tasks from the test set.
 
 Re-run it after a pod restart: users and apt packages live outside `/workspace`. It's quick the second time.
 
@@ -53,7 +53,7 @@ Re-run it after a pod restart: users and apt packages live outside `/workspace`.
 tmux new -d -s vllm 'bash scripts/serve.sh Qwen/Qwen2.5-1.5B-Instruct'   # first start downloads vLLM + the model
 until curl -sf localhost:8000/v1/models >/dev/null; do sleep 10; done     # wait until ready (logs: tmux attach -t vllm)
 
-uv run python -m termrl.rollout --tasks tasks/seed --k 4 --out runs/baseline/seed.jsonl
+uv run python -m termrl.rollout --tasks tasks/test_set --k 4 --out runs/baseline/test_set.jsonl
 ```
 
 This prints pass@1, pass@4, how often episodes ended by submitting vs. running out of turns, and so on (see termrl/agent.py for the different ways an episode can end). Every full conversation is saved in the `.jsonl`, which is the best way to see *why* the model fails.

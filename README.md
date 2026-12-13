@@ -58,7 +58,7 @@ uv run python -m termrl.rollout --tasks tasks/seed --k 4 --out runs/baseline/see
 
 This prints pass@1, pass@4, how often episodes ended by submitting vs. running out of turns, and so on (see termrl/agent.py for the different ways an episode can end). Every full conversation is saved in the `.jsonl`, which is the best way to see *why* the model fails.
 
-**Stop the server before you train** (`tmux kill-session -t vllm`, then check `nvidia-smi` shows no process). vLLM holds 85% of GPU memory, and training will run out of memory if it's still up. `iterate.py` starts and stops its own server, so stop yours before running that too.
+**Stop the server before you train** (`tmux kill-session -t vllm`, then check `nvidia-smi` shows no process). vLLM holds 85% of GPU memory, and training will run out of memory if it's still up. `iterate.py` starts and stops its own vLLM server, so similarly you must do so too with the given command.
 
 ## 4. Generate training tasks with a teacher model
 

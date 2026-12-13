@@ -1,0 +1,9 @@
+id: extract-phone-numbers
+instruction: |
+  contacts.txt is free text containing US phone numbers written in different formats,
+  such as (602) 555-0142, 480.555.0199, 602 555 0150, +1 602-555-0142 or 1-623-555-0177.
+  Extract every phone number that has a 3-digit area code, normalize it to the form
+  +1AAABBBCCCC, and write each distinct number once to phones.txt, in the order of
+  first appearance. Do not include other digit sequences (order numbers, ZIP codes,
+  tracking or invoice numbers, or 7-digit numbers without an area code).
+tags: [medium, regex, text-processing]

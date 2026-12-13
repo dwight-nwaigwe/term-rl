@@ -1,0 +1,8 @@
+id: fixed-width-statement
+instruction: |
+  statement.dat is a fixed-width bank statement; its layout is described in layout.txt.
+  Convert it to statement.csv with the header `date,reference,description,amount`,
+  where date is YYYY-MM-DD, reference and description have no surrounding spaces, and
+  amount is the signed amount in dollars with exactly 2 decimals (for example -12.50).
+  Keep the record order. Header and trailer records are not transactions.
+tags: [hard, parsing, data]

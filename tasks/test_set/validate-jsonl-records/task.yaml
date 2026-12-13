@@ -1,0 +1,10 @@
+id: validate-jsonl-records
+instruction: |
+  records.jsonl has one JSON object per line. A record is valid if `id` is an integer,
+  `email` is a string containing exactly one `@` with at least one character on each
+  side, `age` is an integer from 0 to 150, and `tags` is a list of strings. Booleans do
+  not count as integers. Lines that are not valid JSON objects are invalid too and count
+  by their line number instead of their id. Write invalid.txt with `id:ID` for each
+  invalid record that has an integer id, and `line:N` (1-based) for the others, in file
+  order.
+tags: [medium, json, validation]

@@ -1,0 +1,8 @@
+id: backup-rotation-script
+instruction: |
+  Write an executable bash script rotate.sh that takes a directory as its only argument
+  and deletes old backups in it: backups are files named `backup-YYYY-MM-DD.tar.gz`, and
+  only the 5 with the most recent dates in their names must be kept. Other files in the
+  directory must never be touched. The file modification times are not reliable, so use
+  the dates in the names. Then run it on backups/.
+tags: [medium, bash, scripting]

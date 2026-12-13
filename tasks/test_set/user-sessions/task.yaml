@@ -1,0 +1,8 @@
+id: user-sessions
+instruction: |
+  clicks.log has lines `UNIX_TIMESTAMP USER`, sorted by time. A user's session is a run
+  of their events where each event is at most 1800 seconds after the previous one; a
+  longer gap starts a new session. A session's duration is its last timestamp minus its
+  first. Write sessions.txt with one line per user, sorted by user, as
+  `USER SESSIONS TOTAL_SECONDS` (number of sessions and the sum of their durations).
+tags: [hard, logs, algorithms]

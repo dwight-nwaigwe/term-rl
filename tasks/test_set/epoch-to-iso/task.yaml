@@ -1,0 +1,7 @@
+id: epoch-to-iso
+instruction: |
+  Each line of events.log is `TIMESTAMP|EVENT`, where TIMESTAMP is a Unix time. Most
+  timestamps are in seconds, but those with 13 digits are in milliseconds. Write
+  events_iso.log with the same lines in the same order, but with each timestamp replaced
+  by the UTC time in the form `YYYY-MM-DDTHH:MM:SSZ` (drop any fraction of a second).
+tags: [medium, dates, text-processing]

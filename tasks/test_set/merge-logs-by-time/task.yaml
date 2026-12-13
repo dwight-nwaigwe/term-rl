@@ -1,0 +1,7 @@
+id: merge-logs-by-time
+instruction: |
+  web1.log and web2.log come from servers in different time zones. Each line starts
+  with an ISO 8601 timestamp with a UTC offset, and each file is sorted by time.
+  Merge them into merged.log in chronological order (by the actual moment in time),
+  keeping every line exactly as it was.
+tags: [medium, logs, dates]

@@ -1,0 +1,8 @@
+id: word-frequency
+instruction: |
+  Find the 10 most frequent words in book.txt. A word is a maximal run of the letters
+  a-z, compared case-insensitively (so "The" and "the" are the same word, and "don't"
+  is the two words "don" and "t"). Write them to top_words.txt, one per line as
+  `WORD COUNT` with the word in lowercase, ordered by count (highest first) and, for
+  equal counts, alphabetically.
+tags: [medium, text-processing]

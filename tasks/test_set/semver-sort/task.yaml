@@ -1,0 +1,8 @@
+id: semver-sort
+instruction: |
+  versions.txt lists software versions in semantic versioning format (MAJOR.MINOR.PATCH,
+  optionally with a pre-release such as `-alpha.1` and/or build metadata such as
+  `+build.5`). Write them to sorted_versions.txt from lowest to highest precedence
+  according to the SemVer 2.0.0 rules. Build metadata does not affect precedence; for
+  versions with equal precedence, keep the order in which they appear in versions.txt.
+tags: [hard, sorting, python]

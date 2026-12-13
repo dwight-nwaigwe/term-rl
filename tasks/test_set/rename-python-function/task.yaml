@@ -1,0 +1,7 @@
+id: rename-python-function
+instruction: |
+  In the Python files under proj/, rename the function `get_user` to `fetch_user`: its
+  definition and every reference to it in .py files (including comments and strings).
+  Other names that merely contain `get_user` (such as `get_user_id` and `get_username`)
+  must not change, and files that are not .py files must not change.
+tags: [easy, python, refactoring, sed]

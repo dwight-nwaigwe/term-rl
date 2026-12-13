@@ -1,0 +1,8 @@
+id: user-group-report
+instruction: |
+  etc/passwd and etc/group are copies of a server's account files. For every user with
+  UID 1000 or higher (except `nobody`), list all groups the user belongs to: their
+  primary group (from the GID in passwd) and every group that lists them as a member.
+  Write groups_report.txt with one line per user, sorted by user name, as
+  `USER: GROUP1,GROUP2,...` with the group names sorted alphabetically and no duplicates.
+tags: [medium, sysadmin, text-processing]

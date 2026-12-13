@@ -1,0 +1,7 @@
+id: extract-conf-from-tarball
+instruction: |
+  bundle.tar.gz contains a project tree. Extract only the files whose names end in
+  `.conf` into the directory conf/, keeping their directory structure from inside the
+  archive (for example etc/app/main.conf becomes conf/etc/app/main.conf). Nothing else
+  may be extracted, and bundle.tar.gz must stay as it is.
+tags: [easy, archives, tar]

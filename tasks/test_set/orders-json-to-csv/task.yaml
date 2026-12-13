@@ -1,0 +1,9 @@
+id: orders-json-to-csv
+instruction: |
+  orders.json holds a list of orders, each with an id, a customer object and a list of
+  items (each with qty and unit_price). Write orders.csv with the header
+  `id,customer,total,item_count` and one row per order in the same order as the JSON:
+  customer is the customer's name, total is the sum of qty * unit_price with exactly 2
+  decimals, and item_count is the sum of the quantities. Quote fields as needed so the
+  file is valid CSV.
+tags: [medium, json, csv, python]

@@ -1,0 +1,5 @@
+id: zip-largest-member
+instruction: |
+  Find the largest file inside archive.zip by its uncompressed size, and write its path
+  (as stored in the archive) to largest.txt. Do not modify archive.zip.
+tags: [easy, archives, zip]

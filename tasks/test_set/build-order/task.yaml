@@ -1,0 +1,7 @@
+id: build-order
+instruction: |
+  deps.txt lists packages and their dependencies as `PACKAGE: DEP1 DEP2 ...`. Write a
+  build order to build_order.txt, one package per line, in which every package comes
+  after all of its dependencies. When several packages could come next, always pick the
+  alphabetically first one, so the order is unique.
+tags: [hard, algorithms, python]

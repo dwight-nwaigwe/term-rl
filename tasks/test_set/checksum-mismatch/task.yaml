@@ -1,0 +1,7 @@
+id: checksum-mismatch
+instruction: |
+  downloads/SHA256SUMS lists SHA-256 checksums for files in downloads/. Some files are
+  corrupted and some are missing. Write the names (as they appear in SHA256SUMS) of all
+  listed files that are missing or whose checksum doesn't match to bad_files.txt, one per
+  line, sorted alphabetically.
+tags: [medium, security, checksums]

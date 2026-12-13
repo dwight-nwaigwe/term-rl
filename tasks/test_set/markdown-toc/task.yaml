@@ -1,0 +1,8 @@
+id: markdown-toc
+instruction: |
+  Generate a table of contents for guide.md and write it to toc.md. Include every level-2
+  (`## `) and level-3 (`### `) heading, in order, but not lines inside fenced code blocks
+  (between ``` lines). Each entry is `- [TITLE](#ANCHOR)`, indented by two spaces for
+  level-3 headings. The anchor is the title lowercased, with every character that is not
+  a letter, digit, space or hyphen removed, then each space replaced by a hyphen.
+tags: [medium, markdown, text-processing]

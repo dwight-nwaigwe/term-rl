@@ -1,0 +1,8 @@
+id: merge-env-files
+instruction: |
+  defaults.env and override.env contain `KEY=VALUE` lines. Blank lines and lines
+  starting with `#` are not settings. Values can themselves contain `=`. Create final.env
+  with every key from either file, using the value from override.env when a key appears
+  in both. Write one `KEY=VALUE` line per key, sorted by key, with no comments or blank
+  lines.
+tags: [easy, config, text-processing]

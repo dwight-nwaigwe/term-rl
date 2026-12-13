@@ -1,0 +1,7 @@
+id: git-cherry-pick-hotfix
+instruction: |
+  In the git repository svc/, the branch `dev` has several commits that are not on
+  `release`. One of them fixes a crash in parse_port() in server.py. Apply only that fix
+  to the `release` branch as a new commit (no other changes from dev), leaving `dev`
+  unchanged.
+tags: [medium, git]

@@ -1,0 +1,8 @@
+id: host-list-diff
+instruction: |
+  old_hosts.txt and new_hosts.txt each list host names, one per line (with some
+  duplicates and stray whitespace). Host names are case-insensitive. Write the hosts in
+  new_hosts.txt but not in old_hosts.txt to added.txt, and the hosts in old_hosts.txt but
+  not in new_hosts.txt to removed.txt. In both files write each host once, in lowercase,
+  sorted alphabetically.
+tags: [medium, text-processing]

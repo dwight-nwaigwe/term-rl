@@ -1,0 +1,7 @@
+id: nginx-upstream-servers
+instruction: |
+  nginx.conf defines several upstream blocks. Write the addresses (host:port as written)
+  of the servers in the `api_backend` upstream that are in use: skip commented-out
+  servers and servers marked `down`, but keep `backup` servers. Write them to
+  api_servers.txt one per line in the order they appear.
+tags: [medium, config, nginx]

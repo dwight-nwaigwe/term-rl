@@ -1,0 +1,8 @@
+id: xml-expensive-books
+instruction: |
+  catalog.xml lists books. Write every book whose price is greater than 30.00 to
+  expensive.txt as `TITLE|PRICE` (price exactly as written in the XML), most expensive
+  first, and by title for equal prices. Some prices are in a different currency
+  (the `currency` attribute); include only books priced in USD, which is also the
+  default when the attribute is missing.
+tags: [medium, xml, python]

@@ -1,0 +1,8 @@
+id: customer-order-totals
+instruction: |
+  customers.csv (id,name) and orders.csv (order_id,customer_id,amount) are CSV files
+  with headers. Write customer_totals.csv with the header `name,total` and one row per
+  customer, including customers with no orders (total 0.00), where total is the sum of
+  that customer's order amounts with exactly 2 decimals. Sort rows by total, highest
+  first, and by name for equal totals.
+tags: [medium, csv, data]

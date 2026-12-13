@@ -1,0 +1,5 @@
+id: ip-in-subnet
+instruction: |
+  ips.txt has one IPv4 address per line. Write the addresses that fall inside the network
+  10.20.0.0/14 to inside.txt, keeping their original order (and duplicates).
+tags: [easy, networking, python]

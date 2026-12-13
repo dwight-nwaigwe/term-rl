@@ -1,0 +1,7 @@
+id: rename-notes-by-date
+instruction: |
+  Each file in notes/ is a text note with a line `Date: YYYY-MM-DD` in its header.
+  Rename every note to `YYYY-MM-DD_ORIGINALNAME` using that date (for example
+  notes/retro.txt with `Date: 2024-02-09` becomes notes/2024-02-09_retro.txt). Do not
+  change the files' contents.
+tags: [easy, files, bash]

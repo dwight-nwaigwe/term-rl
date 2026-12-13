@@ -1,0 +1,9 @@
+id: json-config-diff
+instruction: |
+  Compare old.json and new.json, two nested JSON configuration files. Report every
+  difference using dotted key paths (for example `server.tls.enabled`), recursing into
+  objects but treating any other value (including lists) as a whole. Write diff.txt with
+  one line per difference: `+ PATH` for a key only in new.json, `- PATH` for a key only
+  in old.json, and `~ PATH` for a key in both whose value differs. When a whole object
+  is added or removed, report just its path. Sort the lines by PATH.
+tags: [medium, json, python]

@@ -1,0 +1,7 @@
+id: html-absolute-links
+instruction: |
+  page.html was saved from https://example.com/docs/guide/intro.html. Collect the href of
+  every `<a>` element and resolve it to an absolute URL relative to that page address.
+  Drop any fragment (`#...`), skip `mailto:` and `javascript:` links, and write each
+  distinct URL once to links.txt, sorted.
+tags: [medium, html, python]

@@ -1,0 +1,8 @@
+id: fix-lru-cache
+instruction: |
+  LRUCache in cache/lru.py is meant to be a least-recently-used cache: get(key) returns
+  the value or None, put(key, value) inserts or updates, and when more than `capacity`
+  keys are stored the least recently used one (by get or put) is evicted. len(cache) is
+  the number of stored keys. Its tests (`cd cache && python3 -m unittest`) fail. Fix
+  lru.py without modifying test_lru.py.
+tags: [hard, python, debugging]

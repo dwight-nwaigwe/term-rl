@@ -1,0 +1,9 @@
+id: conflicting-pins
+instruction: |
+  Each directory under services/ has a requirements.txt with lines like `name==1.2.3`
+  (comments start with `#`; package names are case-insensitive and `-` and `_` are
+  equivalent). Find packages pinned to different versions in different services. Write
+  conflicts.txt with one line per such package, sorted by normalized name (lowercase,
+  `_` replaced by `-`), as `NAME: VERSION=SERVICE,SERVICE VERSION=SERVICE ...` with
+  versions in ascending numeric order and services sorted alphabetically.
+tags: [medium, python, dependencies]

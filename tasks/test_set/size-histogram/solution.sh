@@ -1,0 +1,1 @@
+awk '{s = $NF; if (s < 1024) a++; else if (s < 10240) b++; else if (s < 102400) c++; else d++} END {printf "<1KB %d\n1KB-10KB %d\n10KB-100KB %d\n>=100KB %d\n", a, b, c, d}' responses.log > histogram.txt

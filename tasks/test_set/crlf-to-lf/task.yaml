@@ -1,0 +1,6 @@
+id: crlf-to-lf
+instruction: |
+  Some text files under docs/ (in any subdirectory) were saved with Windows line endings
+  (CRLF). Convert every file under docs/ whose name ends in `.txt` (lowercase) to Unix
+  line endings (LF). Do not change any other file, and keep all file names as they are.
+tags: [easy, files, text-processing]

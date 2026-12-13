@@ -1,0 +1,7 @@
+id: unique-users-per-country
+instruction: |
+  events.json is a JSON array of events, each with `user` and `geo.country` fields
+  (some events have no `geo` object; ignore those). For each country, count the number
+  of distinct users. Write country_users.txt with lines `COUNTRY COUNT`, highest count
+  first, and alphabetically by country for equal counts.
+tags: [medium, json, jq]

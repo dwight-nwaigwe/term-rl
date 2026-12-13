@@ -1,0 +1,8 @@
+id: moving-average
+instruction: |
+  prices.csv has the header `date,close` and one row per trading day in date order.
+  For every row from the 7th onward, compute the average of `close` over that row and the
+  6 rows before it. Write ma7.csv with the header `date,ma7` and one row per such date,
+  with the average rounded to 3 decimals (round half to even is fine; values are chosen
+  so it does not matter).
+tags: [easy, csv, statistics]

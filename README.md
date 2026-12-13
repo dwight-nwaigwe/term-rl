@@ -10,7 +10,7 @@ on RunPod GPUs. RunPod is a rentable GPU resource which I use since I do not hav
 | | tmax | termrl |
 |---|---|---|
 | Task sandbox | Docker / Podman / Apptainer containers, or Daytona | **No containers.** Each episode runs as its own unprivileged Linux user in a private directory |
-| Task data | LLM-generated tasks with verifiers (TMax-15K) | LLM-generated tasks with verifiers (`generate_tasks.py`), plus a test set of 13 tasks and 2 long-horizon tasks |
+| Task data | LLM-generated tasks with verifiers (TMax-15K) | LLM-generated tasks with verifiers (`generate_tasks.py`), plus a test set of 100 tasks and 10 long-horizon tasks |
 | Training | SFT, then DPPO RL on multi-node clusters (Beaker) | Optional SFT warm start, then **expert iteration** or **DPPO**  on 1 GPU |
 | Serving / eval | vLLM + Harbor | vLLM + a built-in agent loop, reporting pass@k |
 
@@ -151,9 +151,11 @@ Size doesn't: a big input file is still solved by one script. What forces many t
 * **chained problems**: each fault only shows up once the previous one is fixed;
 * **several requirements** that must all hold at the end (output correct *and* test added *and* committed on a branch).
 
-`tasks/long_test_set/` has the two long-horizon tasks from the test set:
+`tasks/long_test_set/` has the 10 long-horizon tasks from the test set. Two examples:
 * `broken-nightly-pipeline`: a git repo whose `make report` fails. Fixing the Makefile reveals a crash on `1,234.50` amounts, and fixing that reveals rows silently dropped for stray whitespace. Then the agent adds a regression test that must fail on the original code, and commits on a branch.
 * `inventory-migration`: a SQLite migration fails on duplicate SKUs. The agent has to read a data-policy doc to merge duplicates correctly (including ones that only match after normalising case and whitespace), apply the migration, then fix a report script that the migration's column rename breaks.
+
+The other eight cover investigating an incident across rotated service logs, fixing and releasing a small Python library (version bump, changelog, git tag), repairing a backup job, importing users from three export formats into SQLite, scrubbing leaked credentials from git history, fixing a static site build, auditing server access for departed staff, and making an ML experiment reproducible.
 
 ### Milestones and partial credit
 
@@ -258,8 +260,8 @@ configs/dppo.yaml         DPPO settings
 configs/long.yaml         long-horizon DPPO: 100 turns, 32K context, partial credit, curriculum
 scripts/runpod_setup.sh   one-time pod setup
 scripts/serve.sh          serve a model with vLLM
-tasks/test_set/           13 tasks from the test set
-tasks/long_test_set/      2 long-horizon tasks from the test set, with milestones
+tasks/test_set/           100 tasks from the test set
+tasks/long_test_set/      10 long-horizon tasks from the test set, with milestones
 tests/                    full loop with a scripted fake model + DPPO math (no GPU needed)
 ```
 

@@ -1,0 +1,7 @@
+id: latest-inventory-snapshot
+instruction: |
+  updates.csv (header `sku,qty,updated_at`) logs inventory changes; it is not in time
+  order. For each sku keep only the row with the latest `updated_at` (ISO 8601 UTC
+  timestamps, all in the same format). Write latest.csv with the same header and those
+  rows, sorted by sku.
+tags: [medium, csv, data]

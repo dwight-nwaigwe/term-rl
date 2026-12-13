@@ -1,0 +1,6 @@
+id: git-commits-per-author
+instruction: |
+  In the git repository repo/, count the commits on the main branch per author email,
+  not counting merge commits. Write the result to authors.txt as `COUNT EMAIL` lines,
+  highest count first, and for equal counts sorted by email.
+tags: [medium, git]

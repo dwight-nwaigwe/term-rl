@@ -1,0 +1,20 @@
+cat > words.txt <<'EOF'
+listen
+google
+Silent
+enlist
+banana
+inlets
+stone
+tones
+Listen
+notes
+onset
+apple
+papel
+rat
+tar
+art
+star
+tars
+EOF

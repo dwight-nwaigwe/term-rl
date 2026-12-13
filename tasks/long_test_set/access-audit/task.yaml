@@ -1,0 +1,24 @@
+id: access-audit
+instruction: |
+  server/ holds copies of a server's account and access configuration (etc/, home/),
+  and hr/departed.csv lists people who have left or are leaving the company. Audit and
+  clean up access as of the audit date 2024-06-01, editing the files under server/ in
+  place:
+
+  1. Every account of a person whose leaving date is before the audit date must be
+     locked in etc/shadow by putting `!` in front of its password hash (unless the hash
+     already starts with `!` or `*`), removed from all supplementary groups in
+     etc/group, and have no sudo rules left in etc/sudoers.d/. Their authorized_keys
+     files must be emptied.
+  2. Those people's SSH keys must also be removed from every other user's
+     authorized_keys (keys are identified by the key data, the second field).
+  3. Files in etc/sudoers.d/ must have mode 0440.
+  4. Write audit/report.json (create audit/ next to server/) with the keys
+     `uid0_accounts` (sorted names of accounts other than root with UID 0),
+     `locked_accounts` (sorted names of the accounts you locked), `ssh_keys_removed`
+     (total number of key lines removed) and `sudo_rules_removed` (number of sudo rule
+     lines removed).
+
+  Do not change anything else. People who leave after the audit date keep their access.
+max_turns: 80
+tags: [long, security, sysadmin, ssh]

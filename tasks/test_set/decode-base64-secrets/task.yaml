@@ -1,0 +1,7 @@
+id: decode-base64-secrets
+instruction: |
+  secrets.yaml is a Kubernetes-style Secret: under `data:` each key has a
+  base64-encoded value. Decode them and write secrets.env with one `KEY=VALUE` line per
+  key under `data:`, in the same order as in the file. Do not include anything outside
+  the `data:` section.
+tags: [easy, encoding, config]

@@ -1,0 +1,14 @@
+id: reproduce-experiment
+instruction: |
+  experiments/ contains a small machine-learning experiment whose results nobody can
+  reproduce. README.md describes the intended protocol (exp-002), and
+  `python3 train.py` (run from experiments/) is supposed to implement it and write
+  results/metrics.json. It currently crashes, and even before that its results were
+  not what the protocol describes.
+
+  Fix train.py so that it follows the protocol exactly and gives the same output every
+  time it runs. Keep the JSON keys n_train, n_test, rmse, mae and r2. Do not modify the
+  data or config.json. Then run it, and add a row for exp-002 to the results table in
+  README.md in the same format as the exp-001 row, using the values from your run.
+max_turns: 80
+tags: [long, python, machine-learning, debugging, reproducibility]

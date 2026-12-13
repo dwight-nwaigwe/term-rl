@@ -1,0 +1,6 @@
+id: fix-roman-numerals
+instruction: |
+  to_roman(n) in roman/convert.py should convert integers from 1 to 3999 to Roman
+  numerals using standard subtractive notation (4 is IV, 9 is IX, 40 is XL, 1994 is
+  MCMXCIV). It gives wrong results for some numbers. Fix it.
+tags: [easy, python, debugging]

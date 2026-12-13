@@ -1,0 +1,18 @@
+id: scrub-git-history
+instruction: |
+  The git repository payments-sdk/ is about to be made public, but at some point
+  someone committed a file with live production API keys (they start with `sk_live_`)
+  and, separately, a large video file. Rewrite the repository's history so that:
+
+  - no commit reachable from any branch or tag contains the credentials file or any
+    blob containing `sk_live_`, and none contains the video file;
+  - everything else is preserved: all other files, the commit messages and order on
+    every branch (commits that end up empty may be dropped), and the existing branches
+    and tags, which must point to the rewritten history;
+  - nothing else (such as backup refs) still references the old commits;
+  - main ends with one new commit, `Ignore secrets and media`, that adds a .gitignore
+    ignoring the credentials file's path and `*.mp4`.
+
+  Leave main checked out with a clean working tree.
+max_turns: 80
+tags: [long, git, security]

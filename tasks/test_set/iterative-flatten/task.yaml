@@ -1,0 +1,7 @@
+id: iterative-flatten
+instruction: |
+  flatten(x) in util/flat.py turns arbitrarily nested lists into a flat list, in order.
+  It crashes with RecursionError on deeply nested input (thousands of levels). Rewrite
+  it so it works for any nesting depth. Only lists are flattened; tuples, strings and
+  other values are kept as single items. It must not modify its input.
+tags: [medium, python, algorithms]

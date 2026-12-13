@@ -1,0 +1,7 @@
+id: fix-mutable-default
+instruction: |
+  In tags/tagging.py, calling add_tag() several times without passing `tags` leaks tags
+  between calls: each call should start from a fresh empty list unless a list is passed
+  in. Fix it. When a list is passed in, add_tag() should still append to that same list
+  and return it.
+tags: [easy, python, debugging]

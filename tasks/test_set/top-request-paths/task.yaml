@@ -1,0 +1,7 @@
+id: top-request-paths
+instruction: |
+  logs/access.log is a web server access log. Find the 3 most requested URL paths, where
+  the query string (everything from `?` on) is not part of the path. Write them to
+  top_paths.txt, most requested first, one per line in the form `COUNT PATH`
+  (for example `120 /index.html`).
+tags: [medium, logs, text-processing]

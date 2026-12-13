@@ -1,0 +1,7 @@
+id: git-first-bad-commit
+instruction: |
+  In the git repository calc/, `./check.sh` passes on the first commit but fails on the
+  latest one. Find the first commit where `./check.sh` fails, and write its full commit
+  hash to bad_commit.txt. Leave the repository on the main branch with a clean working
+  tree.
+tags: [medium, git, debugging]

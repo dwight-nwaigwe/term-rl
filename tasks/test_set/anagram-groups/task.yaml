@@ -1,0 +1,9 @@
+id: anagram-groups
+instruction: |
+  words.txt has one word per line. Group the words that are anagrams of each other
+  (same letters, ignoring case), keeping only groups with at least 2 distinct words
+  (words differing only in case count as the same word; keep the first spelling seen).
+  Write anagrams.txt with one group per line: the words of the group in the order they
+  first appear in words.txt, separated by single spaces. Order the lines by the first
+  appearance of each group's first word.
+tags: [easy, text-processing, python]

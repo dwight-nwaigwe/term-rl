@@ -1,0 +1,7 @@
+id: retry-wrapper-script
+instruction: |
+  Write an executable bash script retry.sh used as `./retry.sh N COMMAND [ARGS...]`. It
+  runs the command (with its arguments passed through exactly, including ones with
+  spaces) until it succeeds or has been run N times, sleeping 1 second between attempts.
+  retry.sh exits with the exit status of the last attempt. N is a positive integer.
+tags: [medium, bash, scripting]

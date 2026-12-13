@@ -1,0 +1,7 @@
+id: list-top-level-functions
+instruction: |
+  List the top-level functions defined in the Python files under lib/ (in any
+  subdirectory): functions defined directly in a module, including async functions and
+  decorated ones, but not methods, nested functions, functions defined inside if-blocks,
+  or text in comments and strings. Write them to functions.txt as `PATH:NAME`, sorted.
+tags: [medium, python, code-analysis]

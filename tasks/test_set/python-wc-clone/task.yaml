@@ -1,0 +1,9 @@
+id: python-wc-clone
+instruction: |
+  Write a Python script wc.py that works like a simple `wc`: `python3 wc.py [-l] [-w]
+  [-c] FILE...`. For each file it prints one line with the selected counts followed by the
+  file name, separated by single spaces, counts in the order lines, words, bytes. With no
+  flags it prints all three. With more than one file it also prints a final line with the
+  totals and the name `total`. Lines are counted as newline characters, words as
+  whitespace-separated sequences, and bytes as bytes.
+tags: [medium, python, scripting]

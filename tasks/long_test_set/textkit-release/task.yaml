@@ -1,0 +1,12 @@
+id: textkit-release
+instruction: |
+  textkit/ is a git repository with a small Python library. `make test` (run inside
+  textkit/) fails. Fix the library so that `make test` passes and the functions behave
+  as their docstrings describe. Do not delete or weaken any existing test.
+
+  Then release version 1.3.0: update the version number everywhere the project records
+  it, add a `## 1.3.0` section at the top of the version entries in CHANGELOG.md with at
+  least one bullet point describing what you fixed, commit everything on the main branch,
+  and tag that commit `v1.3.0`. Leave the working tree clean.
+max_turns: 80
+tags: [long, python, debugging, git, release]

@@ -1,0 +1,8 @@
+id: render-config-template
+instruction: |
+  Render template.conf into rendered.conf using the variables in values.env
+  (`KEY=VALUE` lines). In the template, `${NAME}` is replaced by the variable's value
+  (empty if the variable is not defined), and `${NAME:-default}` by the value if the
+  variable is defined and non-empty, otherwise by the default text. Everything else in
+  the template, including a plain `$` not followed by `{`, stays as it is.
+tags: [medium, config, templating]

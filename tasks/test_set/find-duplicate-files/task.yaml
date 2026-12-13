@@ -1,0 +1,7 @@
+id: find-duplicate-files
+instruction: |
+  Find the files under photos/ (in any subdirectory) that have identical content to at
+  least one other non-empty file there. Write one line per group of identical files to
+  dupes.txt, with the paths in the group (as `photos/...`) sorted and separated by a tab
+  character. Sort the lines by their first path. Ignore empty files.
+tags: [medium, files, checksums]

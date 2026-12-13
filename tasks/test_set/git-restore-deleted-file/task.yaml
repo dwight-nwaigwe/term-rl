@@ -1,0 +1,7 @@
+id: git-restore-deleted-file
+instruction: |
+  In the git repository app/, the file config/app.example.ini was deleted in some past
+  commit. Restore it with the content it had in the last commit where it existed, and
+  commit it on the main branch with the message `Restore config/app.example.ini`. Do not
+  change any other file.
+tags: [medium, git]

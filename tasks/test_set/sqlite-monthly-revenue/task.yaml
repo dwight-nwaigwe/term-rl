@@ -1,0 +1,7 @@
+id: sqlite-monthly-revenue
+instruction: |
+  shop.db is a SQLite database. Compute the revenue for each month of 2024 that has
+  orders: the sum of `amount_cents` of orders whose status is not `refunded`, converted
+  to dollars. Write it to revenue.csv with the header `month,revenue`, one row per month
+  as `YYYY-MM,DOLLARS` (2 decimals), sorted by month.
+tags: [medium, sqlite, sql]

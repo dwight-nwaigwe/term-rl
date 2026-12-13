@@ -1,0 +1,7 @@
+id: checksum-manifest
+instruction: |
+  Create release/MANIFEST.sha256 listing the SHA-256 checksum of every regular file
+  under release/ (in any subdirectory, hidden files included), except MANIFEST.sha256
+  itself. Use the format of `sha256sum` (`HASH  PATH`) with paths relative to release/,
+  sorted by path, so that `cd release && sha256sum -c MANIFEST.sha256` succeeds.
+tags: [easy, checksums, files]

@@ -1,0 +1,7 @@
+id: caesar-decrypt
+instruction: |
+  message.txt was encrypted with a Caesar cipher: every letter was shifted forward by the
+  same unknown number of positions in the alphabet (wrapping from z to a), keeping its
+  case; other characters were left alone. The original text contains the word
+  "rendezvous". Decrypt it and write the original text to plain.txt.
+tags: [easy, security, cryptography]

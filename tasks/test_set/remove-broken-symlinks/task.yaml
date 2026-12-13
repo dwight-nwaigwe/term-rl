@@ -1,0 +1,7 @@
+id: remove-broken-symlinks
+instruction: |
+  The tree under site/ contains symbolic links, some of which are broken (their target
+  does not exist, possibly through a chain of links). Delete every broken symbolic link
+  under site/ and write their paths (as `site/...`) to broken.txt, sorted. Do not delete
+  or change anything else.
+tags: [medium, files, find]

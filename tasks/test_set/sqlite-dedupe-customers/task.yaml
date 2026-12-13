@@ -1,0 +1,8 @@
+id: sqlite-dedupe-customers
+instruction: |
+  In app.db (SQLite), the customers table has duplicate customers: rows whose emails are
+  the same when compared case-insensitively and ignoring surrounding spaces. For each set
+  of duplicates keep only the row with the lowest id and delete the others. Then make
+  every remaining email lowercase with no surrounding spaces. Do not change any other
+  column or table.
+tags: [medium, sqlite, data-cleaning]

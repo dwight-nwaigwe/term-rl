@@ -1,0 +1,8 @@
+id: list-todo-lines
+instruction: |
+  List every line under src/ (in any subdirectory) that contains the exact uppercase text
+  `TODO`, but only in files whose name ends in `.py`. Write them to todo.txt as
+  `PATH:LINE` (for example `src/app.py:12`), with PATH relative to the current directory
+  and LINE the 1-based line number. Sort by PATH, and by line number (numerically)
+  within each file.
+tags: [medium, grep, text-processing]

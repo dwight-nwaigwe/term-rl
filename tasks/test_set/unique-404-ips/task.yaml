@@ -1,0 +1,6 @@
+id: unique-404-ips
+instruction: |
+  logs/access.log is a web server log in the common "combined" format. Write the number
+  of distinct client IP addresses that received at least one response with HTTP status
+  code 404 to unique_404_ips.txt (just the number).
+tags: [easy, logs, awk]

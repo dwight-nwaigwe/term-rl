@@ -1,0 +1,7 @@
+id: errors-with-context
+instruction: |
+  Extract the lines of app.log whose level (the third field) is `ERROR`, each with the 2
+  lines before and after it, into errors.txt. When the context of two ERROR lines
+  overlaps or touches, print the lines once as one group. Separate groups with a line
+  containing just `--`. Keep the original line order.
+tags: [easy, logs, grep]

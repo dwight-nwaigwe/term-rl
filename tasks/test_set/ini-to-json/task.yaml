@@ -1,0 +1,7 @@
+id: ini-to-json
+instruction: |
+  Convert settings.ini to settings.json: a JSON object with one key per INI section,
+  each mapping to an object of that section's settings. Keep the setting names exactly
+  as written in the INI file (including upper/lower case), and keep every value as a
+  string. Ignore comment lines (starting with `;` or `#`).
+tags: [medium, config, json, python]

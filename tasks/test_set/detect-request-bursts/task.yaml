@@ -1,0 +1,7 @@
+id: detect-request-bursts
+instruction: |
+  requests.log has lines `UNIX_TIMESTAMP IP PATH`, sorted by time. Find every IP address
+  that made more than 20 requests within some 60-second window, meaning 21 or more
+  requests whose timestamps are all within 60 seconds of each other (last minus first
+  <= 60). Write those IPs to bursts.txt, one per line, sorted.
+tags: [hard, logs, algorithms]

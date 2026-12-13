@@ -1,0 +1,7 @@
+id: pivot-sales-table
+instruction: |
+  sales.tsv is tab-separated with the header `region	quarter	amount`, where quarter is
+  one of Q1-Q4 and amount is an integer. Write pivot.csv with the header
+  `region,Q1,Q2,Q3,Q4` and one row per region (sorted alphabetically) holding the summed
+  amounts per quarter, with 0 where a region has no sales in a quarter.
+tags: [easy, data, csv]

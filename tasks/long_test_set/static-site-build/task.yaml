@@ -1,0 +1,19 @@
+id: static-site-build
+instruction: |
+  site/ contains a small static blog generator. `make build` (run inside site/) should
+  generate the site into site/public/ and `make check` should verify that it has no
+  broken internal links, but the build fails. Get both working from a clean state
+  (no public/ directory), so that:
+
+  - every post gets a page public/posts/SLUG.html (SLUG is the post's file name without
+    the date prefix and `.md`) showing the date from its file name in YYYY-MM-DD form;
+  - public/index.html lists all posts, newest first;
+  - `make check` passes, with every internal link pointing to the post or page it was
+    meant for (do not just delete links); there is no archive page, so a link to it
+    should point to the home page /index.html instead;
+  - public/sitemap.xml lists the home page and every post page, using base_url from
+    config.json.
+
+  Fix the generator and the content as needed, but keep posts' titles and file names.
+max_turns: 80
+tags: [long, python, debugging, make, web]

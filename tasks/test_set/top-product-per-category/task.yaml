@@ -1,0 +1,8 @@
+id: top-product-per-category
+instruction: |
+  store.db (SQLite) has the tables products(id, name, category) and
+  sales(product_id, units). For each category, find the product with the most units
+  sold in total (if tied, the one with the lowest product id). Categories with no sales
+  are skipped. Write top_products.txt with lines `CATEGORY|PRODUCT_NAME`, sorted by
+  category.
+tags: [medium, sqlite, sql]

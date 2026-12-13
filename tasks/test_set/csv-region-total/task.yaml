@@ -1,0 +1,6 @@
+id: csv-region-total
+instruction: |
+  sales.csv has the columns id,customer,region,amount. Some customer names contain
+  commas and are quoted. Compute the sum of `amount` over the rows whose region is
+  exactly `West`, and write it to west_total.txt with exactly 2 decimal places.
+tags: [easy, csv, data]

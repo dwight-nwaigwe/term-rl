@@ -1,0 +1,7 @@
+id: fix-world-writable
+instruction: |
+  Some files and directories under site/ are world-writable, which is a security
+  problem. Remove only the "write for others" permission from every file and directory
+  under site/ that has it, keeping all their other permission bits unchanged. Write the
+  paths you changed (as `site/...`) to fixed.txt, one per line, sorted alphabetically.
+tags: [easy, permissions, security]

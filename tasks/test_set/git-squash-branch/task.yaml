@@ -1,0 +1,7 @@
+id: git-squash-branch
+instruction: |
+  In the git repository shop/, the branch feature/search has several work-in-progress
+  commits on top of main. Squash them into a single commit on feature/search with the
+  message `Add search feature`. The final files on feature/search must stay exactly the
+  same, the new commit's parent must be the current main, and main must not change.
+tags: [medium, git]

@@ -1,0 +1,7 @@
+id: latency-percentiles
+instruction: |
+  Each line of requests.log ends with `latency_ms=N`. Compute the 50th, 95th and 99th
+  percentiles of the latencies using the nearest-rank method (sort the n values
+  ascending; the p-th percentile is the value at 1-based position ceil(p/100 * n)).
+  Write them to percentiles.txt as three lines: `p50 VALUE`, `p95 VALUE`, `p99 VALUE`.
+tags: [medium, logs, statistics]

@@ -1,0 +1,8 @@
+id: split-events-by-month
+instruction: |
+  events.csv has a header line `date,event,user` and one event per line, with dates in
+  YYYY-MM-DD format. Split it into one file per month in the directory out/, named
+  YYYY-MM.csv (for example out/2024-01.csv). Each file must start with the same header
+  line and contain that month's rows in the same order as in events.csv. out/ must contain
+  nothing else.
+tags: [medium, csv, awk]

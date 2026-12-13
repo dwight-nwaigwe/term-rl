@@ -1,0 +1,7 @@
+id: disk-usage-alert
+instruction: |
+  df.txt holds the output of `df -P` from a server. Write the mount points of all
+  filesystems that are at least 85% full (by the Capacity column) to full_mounts.txt,
+  one per line, fullest first (and by mount point for equal percentages). Mount points
+  may contain spaces.
+tags: [easy, sysadmin, awk]

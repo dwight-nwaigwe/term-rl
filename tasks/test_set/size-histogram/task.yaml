@@ -1,0 +1,7 @@
+id: size-histogram
+instruction: |
+  Each line of responses.log ends with the response size in bytes. Count the responses
+  in these buckets: `<1KB` (0 to 1023 bytes), `1KB-10KB` (1024 to 10239), `10KB-100KB`
+  (10240 to 102399) and `>=100KB` (102400 and more). Write histogram.txt with four lines
+  `BUCKET COUNT` in exactly that bucket order, including buckets with a count of 0.
+tags: [easy, logs, awk]

@@ -1,0 +1,7 @@
+id: dir-byte-totals
+instruction: |
+  For each directory directly inside data/, compute the total size in bytes of all
+  regular files inside it (in any subdirectory, hidden files included), using the
+  files' actual sizes, not disk usage. Symbolic links do not count and must not be
+  followed. Write one line per directory to sizes.txt as `NAME BYTES`, largest first.
+tags: [medium, files, find]

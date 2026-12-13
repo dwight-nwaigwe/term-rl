@@ -1,0 +1,10 @@
+id: cron-next-runs
+instruction: |
+  For each line of schedules.txt (a 5-field cron expression: minute, hour, day of month,
+  month, day of week), compute the next 3 times it fires strictly after
+  2024-02-27 22:30 (no time zones). Fields use numbers, `*`, lists (`1,15`), ranges
+  (`1-5`) and steps (`*/15`, `10-30/10`); day of week is 0-6 with 0 = Sunday. In these
+  expressions, either day of month or day of week is `*`. Write next_runs.txt with one
+  line per expression, in order: the expression, then ` -> `, then the 3 times as
+  `YYYY-MM-DD HH:MM` separated by `, `.
+tags: [hard, scheduling, python]

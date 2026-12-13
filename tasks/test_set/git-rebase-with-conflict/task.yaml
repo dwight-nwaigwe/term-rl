@@ -1,0 +1,8 @@
+id: git-rebase-with-conflict
+instruction: |
+  In the git repository site/, rebase the branch `feature/footer` onto the current
+  `main`. The rebase hits a conflict in index.html: keep both changes, meaning the final
+  page must have main's new title and the feature's footer. Afterwards feature/footer
+  must be a linear continuation of main (no merge commits), main must be unchanged, and
+  the working tree must be clean with no rebase in progress.
+tags: [hard, git]

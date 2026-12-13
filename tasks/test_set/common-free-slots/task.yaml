@@ -1,0 +1,8 @@
+id: common-free-slots
+instruction: |
+  busy.csv lists meetings as `person,start,end` (times HH:MM, all on the same day; end
+  is exclusive). Find every time slot between 09:00 and 17:00 in which all people in the
+  file are free, at least 30 minutes long. Write them to free_slots.txt as
+  `HH:MM-HH:MM`, one per line, in time order. Meetings may overlap and may extend
+  outside working hours.
+tags: [hard, algorithms, scheduling]

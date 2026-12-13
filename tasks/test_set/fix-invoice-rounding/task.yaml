@@ -1,0 +1,9 @@
+id: fix-invoice-rounding
+instruction: |
+  invoice_total(lines, tax_rate) in billing/invoice.py returns a string with the total
+  of an invoice, but cents come out wrong for some inputs. Each line is (quantity,
+  unit_price) with unit_price a string like "19.99"; tax_rate is a string like "0.0825".
+  The correct total is: subtotal = sum of quantity * unit_price (exact), tax = subtotal *
+  tax_rate rounded to cents with halves rounded up (away from zero), total = subtotal +
+  tax, formatted with exactly 2 decimals. Fix invoice_total.
+tags: [medium, python, debugging]

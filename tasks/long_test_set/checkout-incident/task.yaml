@@ -1,0 +1,25 @@
+id: checkout-incident
+instruction: |
+  On 2024-05-14 customers reported failed checkouts in the afternoon. The directory
+  incident/ contains that day's service logs (logs/), the deploy history and the team's
+  incident log. Investigate and record your findings.
+
+  Write incident/report.json, a JSON object with these keys:
+    first_error     timestamp (as written in the logs) of the first 5xx response logged by
+                    the gateway at or after 12:00 UTC
+    request_id      the id of that request
+    root_service    the service where that request's failure originated (the deepest
+                    service in its call chain that logged an ERROR for it)
+    root_error      the text of that service's ERROR log line for the request, after the
+                    request id (for example `db timeout after 30s`)
+    bad_deploy      `SERVICE VERSION` of the last deploy of root_service before first_error
+
+  The incident window runs from first_error until the next deploy of root_service after
+  bad_deploy (exclusive). Write incident/out/errors_by_upstream.csv with the header
+  `upstream,count` and the number of 5xx responses the gateway logged in that window per
+  upstream service, sorted by upstream. Finally append one line to
+  incident/INCIDENTS.md, keeping the existing content:
+  `- 2024-05-14 SERVICE VERSION: ROOT_ERROR (N failed requests)`, where SERVICE VERSION is
+  bad_deploy and N is the total of your CSV.
+max_turns: 80
+tags: [long, logs, debugging, incident-response]

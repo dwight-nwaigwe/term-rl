@@ -1,0 +1,6 @@
+id: fix-pagination-bug
+instruction: |
+  paginate(items, page, per_page) in lib/pages.py should return the items on a 1-based
+  page number, and an empty list for pages past the end. It returns the wrong items.
+  Fix it. page and per_page are always positive integers.
+tags: [easy, python, debugging]

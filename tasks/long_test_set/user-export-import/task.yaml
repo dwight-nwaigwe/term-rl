@@ -1,0 +1,19 @@
+id: user-export-import
+instruction: |
+  The project in userdb/ imports user records from three export formats in exports/
+  into a SQLite database. The formats are documented in docs/FORMATS.md and the target
+  schema is db/schema.sql. The importer (`python3 import/import_users.py`, run from
+  userdb/) crashes, and its results were wrong even before it started crashing. Fix
+  the importer and run it. The finished importer must rebuild userdb/users.db from
+  scratch each time it runs, so that:
+
+  - users.db uses exactly the schema in db/schema.sql;
+  - there is one row per user, where users are identified by email address compared
+    case-insensitively and ignoring surrounding spaces; emails are stored lowercase
+    without surrounding spaces;
+  - each user's names and updated_at come from their most recently updated record
+    across all exports, with updated_at stored as UTC in the form YYYY-MM-DDTHH:MM:SSZ;
+  - it writes out/import_report.txt with four lines `v1 N`, `v2 N`, `v3 N` (records read
+    per format) and `users N` (rows in the table).
+max_turns: 80
+tags: [long, python, sqlite, data-migration, debugging]

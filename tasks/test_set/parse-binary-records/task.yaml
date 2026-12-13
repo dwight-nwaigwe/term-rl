@@ -1,0 +1,8 @@
+id: parse-binary-records
+instruction: |
+  readings.bin is a binary file in a small custom format (all integers little-endian):
+  4 bytes magic `RDG1`, then a uint16 version, a uint16 record count, then that many
+  records of 20 bytes each: uint32 sensor id, float64 value, and an 8-byte ASCII name
+  padded with NUL bytes. Convert it to readings.csv with the header `id,name,value`,
+  one row per record in file order, with value formatted with exactly 3 decimals.
+tags: [hard, binary, python]

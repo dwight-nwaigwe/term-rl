@@ -1,0 +1,7 @@
+id: fix-csv-split-bug
+instruction: |
+  The tests in parser/ fail (run them with `cd parser && python3 -m unittest`).
+  load_rows() in parser/loader.py must parse CSV correctly, including quoted fields that
+  contain commas, doubled quotes or newlines. Fix loader.py so the tests pass without
+  changing what load_rows() returns for simple input. Do not modify test_loader.py.
+tags: [medium, python, debugging]

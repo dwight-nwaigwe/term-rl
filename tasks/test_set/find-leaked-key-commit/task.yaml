@@ -1,0 +1,8 @@
+id: find-leaked-key-commit
+instruction: |
+  Someone committed an AWS access key (a string that starts with `AKIA` followed by 16
+  uppercase letters or digits) to the git repository webapp/ and later removed it. Find
+  the commit that first added the key and write `COMMIT_HASH PATH` to leak.txt, where
+  COMMIT_HASH is the full hash and PATH is the file (relative to the repository root)
+  that the key was added to.
+tags: [medium, git, security]

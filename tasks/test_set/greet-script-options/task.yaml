@@ -1,0 +1,9 @@
+id: greet-script-options
+instruction: |
+  Write an executable bash script greet.sh that accepts the options `-n NAME`
+  (required) and `-c COUNT` (optional, default 1, a positive integer). It prints
+  `Hello, NAME!` COUNT times, one per line, and exits with status 0. If -n is missing,
+  COUNT is not a positive integer, or an unknown option is given, it must print a usage
+  message to stderr, print nothing to stdout, and exit with status 2. NAME may contain
+  spaces.
+tags: [medium, bash, scripting]

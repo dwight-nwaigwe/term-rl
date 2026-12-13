@@ -1,0 +1,7 @@
+id: failed-ssh-logins
+instruction: |
+  logs/auth.log is an SSH server log. Count the failed password attempts per user name,
+  including attempts for user names that don't exist ("invalid user"). Write every user
+  name with at least 3 failed attempts to failed_users.txt as `NAME COUNT`, ordered by
+  count (highest first) and, for equal counts, by name.
+tags: [medium, logs, security]

@@ -1,0 +1,8 @@
+id: weak-passwords
+instruction: |
+  users.txt has `USER:PASSWORD` lines (passwords may contain `:`). A password is
+  acceptable only if it is at least 12 characters long, contains an uppercase letter,
+  a lowercase letter and a digit, and does not contain the user name (compared
+  case-insensitively). Write the user names whose password is not acceptable to
+  weak_users.txt, sorted alphabetically.
+tags: [easy, security, python]

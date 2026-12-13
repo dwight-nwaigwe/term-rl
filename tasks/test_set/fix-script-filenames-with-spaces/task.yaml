@@ -1,0 +1,8 @@
+id: fix-script-filenames-with-spaces
+instruction: |
+  process.sh should copy every `.txt` file in its input directory (first argument) to
+  its output directory (second argument, created if missing), naming each copy after
+  the original with `.txt` replaced by `.bak`. It breaks on file names with spaces and
+  other unusual characters. Fix process.sh so it works for any file names, then run it
+  as `./process.sh in out`.
+tags: [medium, bash, debugging]

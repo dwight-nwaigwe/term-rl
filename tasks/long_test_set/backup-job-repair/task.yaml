@@ -1,0 +1,17 @@
+id: backup-job-repair
+instruction: |
+  The nightly backup job in ops/ has been failing since the application was moved (see
+  the notes in ops/). It is run as `BACKUP_DATE=YYYY-MM-DD bash ops/backup.sh` from any
+  directory. Fix the job so that each run:
+
+  1. creates backups/app-DATE.tar.gz (backups/ is next to ops/) holding the application's
+     data directory, stored with paths starting `data/`, but without any `cache`
+     directories (at any depth) and without files ending in `.tmp`;
+  2. keeps only the 7 backups app-*.tar.gz with the most recent dates in their names and
+     never deletes any other file in backups/ (file modification times are unreliable);
+  3. appends a line `DATE ok N` to ops/backup.log, where N is the number of files in the
+     new archive.
+
+  Then run it once with BACKUP_DATE=2024-06-30.
+max_turns: 80
+tags: [long, bash, backups, debugging, sysadmin]

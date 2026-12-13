@@ -1,0 +1,7 @@
+id: transpose-csv
+instruction: |
+  grid.csv is a CSV file (some fields are quoted and contain commas). Write
+  transposed.csv, the transpose of the table: row i, column j of the output is row j,
+  column i of the input. Every row of grid.csv has the same number of fields. The
+  output must be valid CSV that parses to exactly the transposed fields.
+tags: [easy, csv]

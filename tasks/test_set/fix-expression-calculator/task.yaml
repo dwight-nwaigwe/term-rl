@@ -1,0 +1,9 @@
+id: fix-expression-calculator
+instruction: |
+  calc/evaluate.py evaluates arithmetic expressions with integers, + - * /, parentheses
+  and unary minus (for example `-(2 + 3) * 4`). It gets operator precedence and
+  associativity wrong and fails on unary minus. Fix evaluate() so it follows the usual
+  rules: * and / bind tighter than + and -, operators of equal precedence are
+  left-associative, unary minus applies to the following factor, and / is true division
+  returning a float. Do not use eval() or exec().
+tags: [hard, python, parsing, debugging]

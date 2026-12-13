@@ -1,0 +1,8 @@
+id: fix-bash-sum-script
+instruction: |
+  sum.sh prints the sum of the integers in the file given as its argument (one integer
+  per line, blank lines ignored). It gives wrong answers or errors for some inputs, for
+  example numbers with leading zeros like `08`, negative numbers, and lines with
+  surrounding spaces or Windows line endings. Fix sum.sh so it handles all of these and
+  still prints just the sum.
+tags: [medium, bash, debugging]

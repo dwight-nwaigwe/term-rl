@@ -1,0 +1,8 @@
+id: fifo-inventory-cost
+instruction: |
+  ledger.csv (header `date,type,qty,unit_cost`) records purchases (`buy`, with a unit
+  cost) and sales (`sell`, unit_cost empty) of a single product, in date order. Using
+  FIFO (each sale uses up the oldest remaining purchased units first), compute the total
+  cost of goods sold and the value of the units left at the end. Write fifo.txt with the
+  two lines `cogs AMOUNT` and `remaining AMOUNT`, amounts with exactly 2 decimals.
+tags: [hard, accounting, python]

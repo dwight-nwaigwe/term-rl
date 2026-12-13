@@ -1,0 +1,6 @@
+id: shortest-route
+instruction: |
+  roads.csv lists two-way roads between towns as `from,to,km` (with a header). Find the
+  shortest route by total distance from Ashford to Kingsbridge. Write route.txt with
+  two lines: the towns on the route joined by ` -> `, and then `total KM`.
+tags: [medium, algorithms, graphs]

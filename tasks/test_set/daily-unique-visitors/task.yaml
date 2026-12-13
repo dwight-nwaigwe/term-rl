@@ -1,0 +1,6 @@
+id: daily-unique-visitors
+instruction: |
+  access.log is an Apache access log (timestamps like `[03/Mar/2024:14:02:11 +0000]`).
+  Count the distinct client IPs per day and write daily_visitors.txt with lines
+  `YYYY-MM-DD COUNT`, sorted by date.
+tags: [medium, logs, dates]

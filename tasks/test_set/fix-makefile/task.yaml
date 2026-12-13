@@ -1,0 +1,6 @@
+id: fix-makefile
+instruction: |
+  In build/, `make` should produce out/report.txt (the target `all`). It currently fails.
+  Fix the Makefile so that `make` run from a clean checkout of build/ (no out/ directory)
+  creates out/report.txt. Do not change the input files or the scripts.
+tags: [medium, make, debugging]

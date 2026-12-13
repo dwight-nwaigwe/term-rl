@@ -1,0 +1,6 @@
+id: json-active-users
+instruction: |
+  users.json is a JSON array of user objects. Write the names of all users whose
+  `active` field is the JSON boolean true and whose `age` is at least 30 to
+  active_30plus.txt, one name per line, sorted alphabetically.
+tags: [easy, json, jq]

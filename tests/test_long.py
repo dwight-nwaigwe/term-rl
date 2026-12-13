@@ -101,7 +101,7 @@ def test_long_spec_and_prompt(tmp_path):
     assert task.max_turns == 90 and task.tags[0] == "long" and len(task.tags) >= 5 and d.name.startswith("my-task-")
 
 
-# ----------------------------------------------------------------------------- sandbox: long seed tasks
+# ----------------------------------------------------------------------------- sandbox: long tasks from the test set
 class ScriptedLLM:
     def __init__(self, script):
         self.script = script
@@ -112,11 +112,11 @@ class ScriptedLLM:
 
 
 @needs_sandbox
-def test_long_seed_tasks_validate():
+def test_long_test_set_tasks_validate():
     from termrl.sandbox import UserPool
     from termrl.tasks import validate_many
 
-    results = asyncio.run(validate_many(load_tasks(ROOT / "tasks/long_seed"), UserPool(4), min_milestones=3))
+    results = asyncio.run(validate_many(load_tasks(ROOT / "tasks/long_test_set"), UserPool(4), min_milestones=3))
     assert results and all(ok for _, ok, _ in results), [(t.id, why) for t, ok, why in results if not ok]
     assert all("0 pass initially" in why for _, _, why in results)
 
@@ -126,7 +126,7 @@ def test_long_task_reference_solution_and_partial_credit():
     from termrl.agent import run_episode
     from termrl.sandbox import UserPool
 
-    task = next(t for t in load_tasks(ROOT / "tasks/long_seed") if t.id == "inventory-migration")
+    task = next(t for t in load_tasks(ROOT / "tasks/long_test_set") if t.id == "inventory-migration")
     # Reference solution split over several turns: the agent loop keeps shell state between them.
     cmds = ["cd inventory && python3 scripts/migrate.py", "cat docs/DATA_POLICY.md", "cd .. && " + task.solution]
     script = [f"<bash>\n{c}\n</bash>" for c in cmds] + ["<submit/>"]
@@ -151,7 +151,7 @@ def test_pipeline_task_partial_progress_and_small_output_cap():
     from termrl.agent import run_episode
     from termrl.sandbox import UserPool
 
-    task = next(t for t in load_tasks(ROOT / "tasks/long_seed") if t.id == "broken-nightly-pipeline")
+    task = next(t for t in load_tasks(ROOT / "tasks/long_test_set") if t.id == "broken-nightly-pipeline")
     # Fix the two crashes but not the silent row drop: make runs, but the report is wrong.
     fix = ("cd pipeline && sed -i 's#src/ingest.py#src/load.py#g' Makefile && "
            "sed -i 's/return float(text)/return float(text.replace(\",\", \"\"))/' src/aggregate.py && make report")

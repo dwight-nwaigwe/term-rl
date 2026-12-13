@@ -3,14 +3,14 @@
 Examples
 --------
 # Evaluate the policy served by scripts/serve.sh
-python -m termrl.rollout --tasks tasks/seed --k 4 --out runs/baseline/seed.jsonl
+python -m termrl.rollout --tasks tasks/test_set --k 4 --out runs/baseline/test_set.jsonl
 
 # Collect teacher trajectories for a warm-start SFT
 python -m termrl.rollout --tasks tasks/generated --k 2 --out runs/teacher.jsonl \
     --base-url "$TEACHER_BASE_URL" --model "$TEACHER_MODEL" --api-key-env TEACHER_API_KEY
 
 # Re-print the summary of an existing file
-python -m termrl.rollout --summarize runs/baseline/seed.jsonl
+python -m termrl.rollout --summarize runs/baseline/test_set.jsonl
 """
 
 from __future__ import annotations

@@ -9,7 +9,7 @@ algorithm: dppo
 base_model: runs/models/warmstart/merged   # or Qwen/Qwen2.5-1.5B-Instruct
 run_dir: runs/dppo
 train_tasks: [tasks/generated]
-eval_tasks: [tasks/seed]
+eval_tasks: [tasks/test_set]
 iterations: 40
 seed: 0
 

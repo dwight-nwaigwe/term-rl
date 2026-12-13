@@ -111,7 +111,7 @@ tmux new -s train 'uv run python -m termrl.iterate configs/default.yaml 2>&1 | t
 
 Each iteration:
 1. Serves the current model with vLLM.
-2. Evaluates it on the held-out seed tasks.
+2. Evaluates it on the held-out tasks from the test set.
 3. Makes `k` attempts at each training task.
 4. Stops vLLM.
 5. LoRA-fine-tunes the model on its own successful attempts and merges the result.
@@ -141,7 +141,7 @@ Each iteration restarts vLLM. `--enforce-eager` in `configs/dppo.yaml` keeps tha
 
 ## 8. Long-horizon tasks
 
-The seed tasks and the default generator levels are short: an expert solves most of them in 1–10 commands. Long-horizon training needs tasks that **can't** be solved by one script written up front, plus training settings that leave room for many turns. This section is the whole workflow.
+The tasks from the test set and the default generator levels are short: an expert solves most of them in 1–10 commands. Long-horizon training needs tasks that **can't** be solved by one script written up front, plus training settings that leave room for many turns. This section is the whole workflow.
 
 ### What makes a task long
 
@@ -151,7 +151,7 @@ Size doesn't: a big input file is still solved by one script. What forces many t
 * **chained problems**: each fault only shows up once the previous one is fixed;
 * **several requirements** that must all hold at the end (output correct *and* test added *and* committed on a branch).
 
-`tasks/long_seed/` has two hand-written examples, used as a held-out long-horizon eval set:
+`tasks/long_test_set/` has the two long-horizon tasks from the test set:
 * `broken-nightly-pipeline`: a git repo whose `make report` fails. Fixing the Makefile reveals a crash on `1,234.50` amounts, and fixing that reveals rows silently dropped for stray whitespace. Then the agent adds a regression test that must fail on the original code, and commits on a branch.
 * `inventory-migration`: a SQLite migration fails on duplicate SKUs. The agent has to read a data-policy doc to merge duplicates correctly (including ones that only match after normalising case and whitespace), apply the migration, then fix a report script that the migration's column rename breaks.
 
@@ -171,8 +171,8 @@ The exit code still decides whether the task is solved (`solved` in rollout reco
 ### Workflow
 
 ```bash
-# 1. check the hand-written long tasks (also done by scripts/runpod_setup.sh)
-uv run python -m termrl.tasks validate tasks/long_seed --min-milestones 3
+# 1. check the long tasks from the test set (also done by scripts/runpod_setup.sh)
+uv run python -m termrl.tasks validate tasks/long_test_set --min-milestones 3
 
 # 2. generate long tasks (2-3 domains each, max_turns: 100, >= 3 milestones)
 uv run python -m termrl.generate_tasks --difficulty long --n 100 --out tasks/generated_long
@@ -203,7 +203,7 @@ Cost: DPPO trains one sample per assistant turn, each with the full prompt so fa
 ## Task format
 
 ```
-tasks/seed/count-errors/
+tasks/test_set/count-errors/
   task.yaml     # id, instruction, optional max_turns / command_timeout / tags
   setup.sh      # creates the starting files (runs as the agent user, in its home dir)
   solution.sh   # reference solution, only used for validation
@@ -258,8 +258,8 @@ configs/dppo.yaml         DPPO settings
 configs/long.yaml         long-horizon DPPO: 100 turns, 32K context, partial credit, curriculum
 scripts/runpod_setup.sh   one-time pod setup
 scripts/serve.sh          serve a model with vLLM
-tasks/seed/               13 hand-written held-out tasks
-tasks/long_seed/          2 hand-written held-out long-horizon tasks with milestones
+tasks/test_set/           13 tasks from the test set
+tasks/long_test_set/      2 long-horizon tasks from the test set, with milestones
 tests/                    full loop with a scripted fake model + DPPO math (no GPU needed)
 ```
 

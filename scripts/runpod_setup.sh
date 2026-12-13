@@ -42,13 +42,13 @@ chmod 700 /root 2>/dev/null || true
 
 echo "== Self-test"
 uv run python -m termrl.sandbox selftest
-uv run python -m termrl.tasks validate tasks/seed --users 8
-uv run python -m termrl.tasks validate tasks/long_seed --users 8 --min-milestones 3
+uv run python -m termrl.tasks validate tasks/test_set --users 8
+uv run python -m termrl.tasks validate tasks/long_test_set --users 8 --min-milestones 3
 
 cat <<EOF
 
 Setup complete. Next:
   source /etc/profile.d/termrl.sh
   tmux new -s vllm 'bash scripts/serve.sh Qwen/Qwen2.5-1.5B-Instruct'
-  uv run python -m termrl.rollout --tasks tasks/seed --k 4 --out runs/baseline/seed.jsonl
+  uv run python -m termrl.rollout --tasks tasks/test_set --k 4 --out runs/baseline/test_set.jsonl
 EOF

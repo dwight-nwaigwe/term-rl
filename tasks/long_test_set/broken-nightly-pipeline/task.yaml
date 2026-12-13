@@ -1,0 +1,15 @@
+id: broken-nightly-pipeline
+instruction: |
+  The nightly sales report in the git repository pipeline/ is broken: `make report`
+  (run inside pipeline/) should build out/report.csv, with the header `region,total`,
+  one row per region sorted alphabetically, and totals written with exactly 2 decimals.
+  Finance also says the totals already looked too low before the job broke completely:
+  every sale in data/sales_raw.csv must be counted.
+
+  Get the report working and correct. Then add a regression test under tests/ that
+  fails on the current buggy code in src/ and passes after your fix, keep all existing
+  tests, and make sure `make test` passes. Finally commit your changes on a new branch
+  named fix/nightly with a commit message starting with "Fix". Leave the main branch
+  where it is and the working tree clean.
+max_turns: 80
+tags: [long, debugging, make, python, git, unit-testing]

@@ -5,7 +5,7 @@ algorithm: expert_iteration              # or dppo (see configs/dppo.yaml)
 base_model: Qwen/Qwen2.5-1.5B-Instruct   # or a warm-started model, e.g. runs/models/warmstart/merged
 run_dir: runs/expert_iter
 train_tasks: [tasks/generated]            # made with termrl.generate_tasks
-eval_tasks: [tasks/seed]                  # held out; never trained on
+eval_tasks: [tasks/test_set]                  # held out; never trained on
 iterations: 3
 
 concurrency: 16          # parallel episodes; needs this many sandbox users (runpod_setup.sh makes 32)

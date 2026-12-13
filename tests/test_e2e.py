@@ -62,7 +62,7 @@ def test_shell_state_and_isolation():
 
 
 def test_reference_solutions_score_1_and_naive_scores_0(tmp_path):
-    tasks = load_tasks(ROOT / "tasks/seed")
+    tasks = load_tasks(ROOT / "tasks/test_set")
     by_instr = {t.instruction: t for t in tasks}
 
     def solver(instr):
@@ -80,7 +80,7 @@ def test_reference_solutions_score_1_and_naive_scores_0(tmp_path):
     ex = json.loads((tmp_path / "sft.jsonl").read_text().splitlines()[0])
     assert ex["prompt"][0]["role"] == "system" and ex["completion"][0]["role"] == "assistant"
 
-    # Naive answers must fail (the seed tasks contain traps).
+    # Naive answers must fail (the tasks from the test set contain traps).
     naive = {
         "count-errors": "grep -c ERROR logs/app.log > error_count.txt",
         "top-customer-sqlite": "python3 -c \"import sqlite3;print(sqlite3.connect('shop.db').execute('select c.name from customers c join orders o on o.customer_id=c.id group by c.id order by sum(amount_cents) desc limit 1').fetchone()[0])\" > top_customer.txt",
@@ -93,6 +93,6 @@ def test_reference_solutions_score_1_and_naive_scores_0(tmp_path):
 
 
 def test_format_errors_and_max_turns():
-    task = next(t for t in load_tasks(ROOT / "tasks/seed") if t.id == "count-errors")
+    task = next(t for t in load_tasks(ROOT / "tasks/test_set") if t.id == "count-errors")
     rec = asyncio.run(run_episode(task, ScriptedLLM(lambda _: ["I think I should count."]), UserPool(1), max_turns=3))
     assert rec["finish"] == "max_turns" and rec["n_format_errors"] == 3 and rec["reward"] == 0.0

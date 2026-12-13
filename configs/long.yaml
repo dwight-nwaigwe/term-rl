@@ -17,7 +17,7 @@ algorithm: dppo
 base_model: runs/models/warmstart/merged   # warm-start first; a cold 1.5B model solves ~0 long tasks
 run_dir: runs/long
 train_tasks: [tasks/generated]             # short/medium tasks, early in the curriculum
-eval_tasks: [tasks/long_seed, tasks/seed]  # held out; never trained on
+eval_tasks: [tasks/long_test_set, tasks/test_set]  # held out; never trained on
 iterations: 60
 seed: 0
 

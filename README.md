@@ -11,7 +11,7 @@ on RunPod GPUs. RunPod is a rentable GPU resource which I use since I do not hav
 |---|---|---|
 | Task sandbox | Docker / Podman / Apptainer containers, or Daytona | **No containers.** Each episode runs as its own unprivileged Linux user in a private directory |
 | Task data | LLM-generated tasks with verifiers (TMax-15K) | LLM-generated tasks with verifiers (`generate_tasks.py`), plus 13 hand-written seed tasks and 2 hand-written long-horizon tasks |
-| Training | SFT, then DPPO RL on multi-node clusters (Beaker) | Optional SFT warm start, then **expert iteration** or **DPPO** (LoRA) on 1 GPU |
+| Training | SFT, then DPPO RL on multi-node clusters (Beaker) | Optional SFT warm start, then **expert iteration** or **DPPO**  on 1 GPU |
 | Serving / eval | vLLM + Harbor | vLLM + a built-in agent loop, reporting pass@k |
 
 Why no containers: a RunPod pod *is* a Docker container, and you can't start Docker, Podman or Apptainer containers inside it. termrl isolates episodes with Linux users instead (details under [How the sandbox works](#how-the-sandbox-works)).

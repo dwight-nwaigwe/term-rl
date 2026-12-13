@@ -101,7 +101,7 @@ uv run python -m termrl.train_sft --model Qwen/Qwen2.5-1.5B-Instruct \
 
 Then set `base_model: runs/models/warmstart/merged` in `configs/default.yaml` because the  warm-start training saved an improved model in runs/models/warmstart/merged. To make the loop start from that model, change the line as stated.
 
-Note that in this section the same model that wrote the tasks now tries to solve them. You can use a different model for creating task and solving.
+Note that in this section the same model that wrote the tasks now tries to solve them. The model does not remember the tasks it generated from step 4 because this step starts a new conversation. 
 
 ## 6. Expert iteration (the RL loop)
 

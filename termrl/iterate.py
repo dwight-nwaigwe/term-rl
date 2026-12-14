@@ -115,7 +115,14 @@ def make_server(cfg: dict, model: str, it_dir: Path, lora_path: str | None = Non
 
 
 def collect(cfg: dict, server: VLLMServer, it_dir: Path, train_tasks, eval_tasks, pool, logprobs: bool = False) -> dict:
-    llm = make_llm(server.base_url, server.served_name, no_thinking=cfg.get("no_thinking", False), logprobs=logprobs)
+    async def rollouts(tasks, **kw):
+        # One client per event loop: an HTTP client must be used and closed in the asyncio.run() that created it.
+        llm = make_llm(server.base_url, server.served_name, no_thinking=cfg.get("no_thinking", False), logprobs=logprobs)
+        try:
+            return await run_rollouts(tasks, llm, pool, **kw)
+        finally:
+            await llm.client.close()
+
     ep = dict(
         max_turns=cfg["max_turns"], max_tokens=cfg["max_tokens"], command_timeout=cfg["command_timeout"], model_name=str(it_dir),
         partial_credit=cfg.get("partial_credit", 0.0), max_output_bytes=cfg.get("max_output_bytes", 8000),
@@ -123,11 +130,11 @@ def collect(cfg: dict, server: VLLMServer, it_dir: Path, train_tasks, eval_tasks
     out = {}
     with server:
         if eval_tasks:
-            recs = asyncio.run(run_rollouts(eval_tasks, llm, pool, k=cfg["eval_k"], out_path=it_dir / "eval.jsonl", temperature=cfg["eval_temperature"], **ep))
+            recs = asyncio.run(rollouts(eval_tasks, k=cfg["eval_k"], out_path=it_dir / "eval.jsonl", temperature=cfg["eval_temperature"], **ep))
             out["eval"] = summarize(recs)
             print_summary(out["eval"], f"{it_dir.name} eval")
         if train_tasks:
-            recs = asyncio.run(run_rollouts(train_tasks, llm, pool, k=cfg["k"], out_path=it_dir / "train_rollouts.jsonl", temperature=cfg["temperature"], **ep))
+            recs = asyncio.run(rollouts(train_tasks, k=cfg["k"], out_path=it_dir / "train_rollouts.jsonl", temperature=cfg["temperature"], **ep))
             out["train"] = summarize(recs)
             print_summary(out["train"], f"{it_dir.name} train rollouts")
     return out

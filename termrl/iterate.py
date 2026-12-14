@@ -1,27 +1,21 @@
-"""The RL loop on one GPU pod. Two algorithms, chosen with `algorithm:` in the config.
+"""The RL loop on one GPU pod: DPPO, the algorithm tmax uses.
 
-expert_iteration (configs/default.yaml)
-  Each iteration: serve the current model, attempt every training task k times,
-  LoRA-SFT on the model's own successes, merge -> next model. Learns only from successes.
-
-dppo (configs/dppo.yaml), the algorithm tmax uses
   Each iteration: serve base model + current LoRA adapter, attempt a batch of tasks
   k times while recording each token's rollout log-prob, then take a few DPPO
   optimizer steps on the adapter. Learns from successes *and* failures:
   advantage = reward - mean reward of the task's k attempts. The adapter and its
   optimizer state carry over between iterations; it's merged into the base at the end.
 
-Both: vLLM is stopped before training so they can share one GPU; re-running the
+vLLM is stopped before training so the two can share one GPU; re-running the
 same command resumes after the last finished iteration.
 
 Long-horizon options (see configs/long.yaml)
   partial_credit    reward unsolved episodes with partial_credit x fraction of verify.sh milestones
   max_output_bytes  cap on each command's output, so many turns fit in the context window
-  curriculum        DPPO only: mix `train_tasks` with `curriculum.long_tasks`, moving the share of
+  curriculum        mix `train_tasks` with `curriculum.long_tasks`, moving the share of
                     long tasks per batch linearly from long_fraction_start to long_fraction_end.
-                    For expert iteration the long tasks are simply added to the training set.
 
-Usage:  python -m termrl.iterate configs/default.yaml   |   configs/dppo.yaml   |   configs/long.yaml
+Usage:  python -m termrl.iterate configs/dppo.yaml   |   configs/long.yaml
 """
 
 from __future__ import annotations
@@ -38,7 +32,6 @@ from pathlib import Path
 
 import yaml
 
-from .build_sft import build
 from .llm import make_llm
 from .rollout import print_summary, run_rollouts, summarize
 from .sandbox import UserPool
@@ -87,50 +80,6 @@ def last_done(run_dir: Path, iterations: int) -> tuple[int, dict]:
         if f.exists():
             start, state = i + 1, json.loads(f.read_text())
     return start, state
-
-
-# ----------------------------------------------------------------------------- expert iteration
-def run_expert_iteration(cfg, run_dir, metrics, train_tasks, eval_tasks, pool) -> str:
-    model_path = cfg["base_model"]
-    start_it, state = last_done(run_dir, cfg["iterations"])
-    if start_it:
-        model_path = state["model"]
-        print(f"Resuming from iteration {start_it} with {model_path}")
-
-    for i in range(start_it, cfg["iterations"]):
-        it_dir = run_dir / f"iter_{i}"
-        it_dir.mkdir(exist_ok=True)
-        t0 = time.time()
-        print(f"\n######## Iteration {i}: {model_path}", flush=True)
-        res = collect(cfg, make_server(cfg, model_path, it_dir), it_dir, train_tasks, eval_tasks, pool)
-
-        stats = build(
-            [it_dir / "train_rollouts.jsonl"], it_dir / "sft.jsonl",
-            max_per_task=cfg["sft"]["max_per_task"], skip_easy=cfg["sft"].get("skip_easy", True),
-        )
-        log_metrics(metrics, {"iteration": i, "model": model_path, **res, "sft": stats})
-        if stats["examples"] == 0:
-            if stats["skipped_easy_tasks"]:
-                print(f"Nothing new to learn: {stats['skipped_easy_tasks']} tasks are solved every time and the rest never. "
-                      "Add harder tasks, or set sft.skip_easy: false.")
-            else:
-                print("No successful trajectories to learn from. Try easier tasks, a warm start, or a bigger model.")
-            return model_path
-
-        s = cfg["sft"]
-        cmd = [
-            sys.executable, "-m", "termrl.train_sft",
-            "--model", model_path, "--data", str(it_dir / "sft.jsonl"), "--output", str(it_dir / "model"),
-            "--epochs", str(s["epochs"]), "--lr", str(s["lr"]), "--batch-size", str(s["batch_size"]),
-            "--grad-accum", str(s["grad_accum"]), "--max-length", str(s["max_length"]),
-            "--lora-r", str(s["lora_r"]), "--lora-alpha", str(s["lora_alpha"]),
-        ]
-        print("Training:", " ".join(cmd), flush=True)
-        subprocess.run(cmd, check=True)
-        model_path = str(it_dir / "model" / "merged")
-        (it_dir / "done.json").write_text(json.dumps({"model": model_path}))
-        print(f"Iteration {i} done in {(time.time() - t0) / 60:.1f} min", flush=True)
-    return model_path
 
 
 # ----------------------------------------------------------------------------- DPPO
@@ -239,9 +188,6 @@ def main() -> None:
     ap.add_argument("config")
     args = ap.parse_args()
     cfg = yaml.safe_load(Path(args.config).read_text())
-    algo = cfg.get("algorithm", "expert_iteration")
-    if algo not in ("expert_iteration", "dppo"):
-        sys.exit(f"unknown algorithm {algo!r}; use expert_iteration or dppo")
 
     run_dir = Path(cfg["run_dir"])
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -259,13 +205,10 @@ def main() -> None:
             sys.exit(f"{name} overlap{'' if 'and' in name else ' with eval tasks'}: {sorted(overlap)[:5]}")
     if not train_tasks and not long_tasks:
         sys.exit("no training tasks: set train_tasks and/or curriculum.long_tasks")
-    print(f"{algo}: {len(train_tasks)} train tasks, {len(long_tasks)} long train tasks, {len(eval_tasks)} eval tasks")
+    print(f"DPPO: {len(train_tasks)} train tasks, {len(long_tasks)} long train tasks, {len(eval_tasks)} eval tasks")
     pool = UserPool(cfg["concurrency"])
 
-    if algo == "dppo":
-        model_path = run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks)
-    else:
-        model_path = run_expert_iteration(cfg, run_dir, metrics, train_tasks + long_tasks, eval_tasks, pool)
+    model_path = run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks)
 
     final_dir = run_dir / "final"
     final_dir.mkdir(exist_ok=True)
@@ -274,7 +217,7 @@ def main() -> None:
     if eval_tasks and not (done_marker.exists() and done_marker.read_text() == tag):
         (final_dir / "eval.jsonl").unlink(missing_ok=True)
         # Same sampling settings as the per-iteration evals, so the numbers are comparable.
-        res = collect(cfg, make_server(cfg, model_path, final_dir, rl=(algo == "dppo")), final_dir, [], eval_tasks, pool)
+        res = collect(cfg, make_server(cfg, model_path, final_dir, rl=True), final_dir, [], eval_tasks, pool)
         log_metrics(metrics, {"iteration": "final", "model": model_path, **res})
         done_marker.write_text(tag)
     print(f"\nFinal model: {model_path}\nMetrics: {metrics}")

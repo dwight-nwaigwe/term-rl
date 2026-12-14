@@ -5,7 +5,6 @@
 # optimizer steps. Only tasks with BOTH successes and failures give a learning signal,
 # so the policy should solve some but not all attempts. Warm-start first if it solves ~nothing.
 
-algorithm: dppo
 base_model: runs/models/warmstart/merged   # or Qwen/Qwen2.5-1.5B-Instruct
 run_dir: runs/dppo
 train_tasks: [tasks/generated]

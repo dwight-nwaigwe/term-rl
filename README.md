@@ -11,7 +11,7 @@ on RunPod GPUs. RunPod is a rentable GPU resource which I use since I do not hav
 |---|---|---|
 | Task sandbox | Docker / Podman / Apptainer containers, or Daytona | **No containers.** Each episode runs as its own unprivileged Linux user in a private directory |
 | Task data | LLM-generated tasks with verifiers (TMax-15K) | LLM-generated tasks with verifiers (`generate_tasks.py`), plus a test set of 100 tasks and 10 long-horizon tasks |
-| Training | SFT, then DPPO RL on multi-node clusters (Beaker) | Optional SFT warm start, then **expert iteration** or **DPPO**  on 1 GPU |
+| Training | SFT, then DPPO RL on multi-node clusters (Beaker) | Optional SFT warm start, then **DPPO** on 1 GPU |
 | Serving / eval | vLLM + Harbor | vLLM + a built-in agent loop, reporting pass@k |
 
 Why no containers: a RunPod pod *is* a Docker container, and you can't start Docker, Podman or Apptainer containers inside it. termrl isolates episodes with Linux users instead (details under [How the sandbox works](#how-the-sandbox-works)).
@@ -84,7 +84,7 @@ Tips:
 
 ## 5. (Optional but recommended) warm start from teacher demonstrations
 
-Small models often solve almost nothing at first, which leaves expert iteration nothing to learn from. Fix that by first imitating the teacher (the same idea as tmax's "solve at pass@k, then SFT" stage):
+Small models often solve almost nothing at first, which leaves DPPO nothing to learn from (it needs tasks where some attempts succeed). Fix that by first imitating the teacher (the same idea as tmax's "solve at pass@k, then SFT" stage):
 
 ```bash
 # teacher attempts the tasks (k=2 each)
@@ -99,35 +99,18 @@ uv run python -m termrl.train_sft --model Qwen/Qwen2.5-1.5B-Instruct \
     --data runs/sft/teacher.jsonl --output runs/models/warmstart
 ```
 
-Then set `base_model: runs/models/warmstart/merged` in `configs/default.yaml` because the  warm-start training saved an improved model in runs/models/warmstart/merged. To make the loop start from that model, change the line as stated.
+The warm-started model is saved in runs/models/warmstart/merged, and `configs/dppo.yaml` already starts from it (`base_model: runs/models/warmstart/merged`). If you skip the warm start, set `base_model` to the original model instead (for example `Qwen/Qwen2.5-1.5B-Instruct`).
 
 Note that in this section the same model that wrote the tasks now tries to solve them. The model does not remember the tasks it generated from step 4 because this step starts a new conversation. 
 
-## 6. Expert iteration (the RL loop)
+## 6. The RL loop: Divergence Proximal Policy Optimization (DPPO)
 
 ```bash
-tmux new -s train 'uv run python -m termrl.iterate configs/default.yaml 2>&1 | tee runs/iterate.log'
-```
-
-Each iteration:
-1. Serves the current model with vLLM.
-2. Evaluates it on the held-out tasks from the test set.
-3. Makes `k` attempts at each training task.
-4. Stops vLLM.
-5. LoRA-fine-tunes the model on its own successful attempts and merges the result.
-
-The merged model is the next iteration's starting point. Metrics go to `runs/expert_iter/metrics.jsonl`. If the pod restarts, re-running the command resumes after the last finished iteration.
-
-What to watch: eval `pass@1` should rise over iterations, and train `solved_any` tells you how much signal there is. If `solved_any` is near 0, warm-start first or use easier tasks. If it's near 1, generate harder tasks.
-
-## 7. (Alternative to 6) Divergence Proximal Policy Optimization (DPPO)
-
-```bash
-# edit base_model in configs/dppo.yaml first (e.g. your warm-start model)
+# base_model in configs/dppo.yaml is the warm-start model from section 5; change it if you skipped that
 tmux new -s train 'uv run python -m termrl.iterate configs/dppo.yaml 2>&1 | tee runs/dppo.log'
 ```
 
-How it differs from expert iteration:
+How it works:
 * **It learns from failures too.** Every episode gets an advantage of reward minus the average reward of the task's `k` attempts. Successes are pushed up and failures pushed down. Tasks where all attempts succeed or all fail give no signal and are skipped.
 * **It uses a divergence trust region instead of PPO clipping.** For each generated token, it compares the probability under the rollout policy (the log-probs vLLM recorded while sampling) with the current policy (Binary-TV: `|mu - p|`). An update is blocked only if that difference exceeds `delta` *and* the update would push it further. Defaults follow the paper's LoRA setup: Binary-TV, delta 0.15, lr 1e-5, 4 optimizer steps per rollout batch, no std normalization of advantages.
 * **It takes small, frequent steps.** Each iteration attempts `tasks_per_iter` tasks (32 × 8 episodes by default), then takes 4 optimizer steps. One LoRA adapter, and its optimizer state, carries over across iterations. vLLM serves the base model plus the current adapter, and the adapter is merged into the base only at the end (`runs/dppo/final/merged`).
@@ -139,7 +122,7 @@ What to watch in `runs/dppo/metrics.jsonl` (`dppo_steps`) or the log:
 
 Each iteration restarts vLLM. `--enforce-eager` in `configs/dppo.yaml` keeps that to about a minute.
 
-## 8. Long-horizon tasks
+## 7. Long-horizon tasks
 
 The tasks from the test set and the default generator levels are short: an expert solves most of them in 1–10 commands. Long-horizon training needs tasks that **can't** be solved by one script written up front, plus training settings that leave room for many turns. This section is the whole workflow.
 
@@ -196,7 +179,7 @@ tmux new -s train 'uv run python -m termrl.iterate configs/long.yaml 2>&1 | tee 
 
 * `max_turns: 100` (a task can lower it in `task.yaml`), `max_tokens: 768` per reply, `max_output_bytes: 3000` per command (head and tail are kept), and a 32K context (`vllm.max_model_len`, `dppo.max_length`). Episodes that overflow the context end with `finish: context_length` and are still verified.
 * `partial_credit: 0.5`.
-* `curriculum`: each DPPO batch mixes `train_tasks` (short) with `curriculum.long_tasks`, moving from 25% to 75% long over the run. Each pool is cycled through without repeats within a batch. With `algorithm: expert_iteration` the long tasks are just added to the training set.
+* `curriculum`: each DPPO batch mixes `train_tasks` (short) with `curriculum.long_tasks`, moving from 25% to 75% long over the run. Each pool is cycled through without repeats within a batch.
 
 What to watch: the rollout summaries now include `median_turns_solved`, `milestone_frac` and `mean_reward`. Early on, `milestone_frac` should rise before `pass@1` does. If `finishes` shows many `context_length`, lower `max_output_bytes` or `max_tokens`. If DPPO logs many `dropped_too_long` samples, raise `dppo.max_length` (memory permitting).
 
@@ -251,11 +234,10 @@ termrl/horizon.py         measure how many turns tasks really take; keep the lon
 termrl/build_sft.py       successful trajectories -> prompt/completion SFT data
 termrl/train_sft.py       TRL + PEFT LoRA training, adapter merge
 termrl/vllm_server.py     start/stop vLLM
-termrl/iterate.py         RL loop: expert iteration or DPPO
+termrl/iterate.py         RL loop (DPPO)
 termrl/dppo.py            DPPO advantages, trust-region mask, token samples
 termrl/train_dppo.py      one DPPO update on a LoRA adapter
 termrl/merge.py           merge a LoRA adapter into its base model
-configs/default.yaml      expert-iteration settings
 configs/dppo.yaml         DPPO settings
 configs/long.yaml         long-horizon DPPO: 100 turns, 32K context, partial credit, curriculum
 scripts/runpod_setup.sh   one-time pod setup
@@ -271,5 +253,5 @@ Run the tests with `uv run pytest -q tests`. They need root and the sandbox user
 
 * **`sandbox users are missing`**: re-run `bash scripts/runpod_setup.sh`. This happens after every pod restart.
 * **vLLM won't start**: read `runs/.../vllm.log` or the tmux window. CUDA errors usually mean the pod's driver is too old for that vLLM version. Pick a pod with a newer CUDA version (RunPod lets you filter by it) or set `VLLM_VERSION` / `vllm.version` to an older release.
-* **Out of memory while training**: lower `sft.max_length` or `lora_r`, or use a smaller model. Make sure vLLM was stopped.
+* **Out of memory while training**: lower `dppo.max_length` or `lora_r` (for the warm start, `--max-length` of train_sft), or use a smaller model. Make sure vLLM was stopped.
 * **Qwen3-style models**: set `no_thinking: true` (or pass `--no-thinking`) unless you want `<think>` reasoning, which needs a larger `max_tokens` and `max_model_len`.

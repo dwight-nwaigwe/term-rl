@@ -1,4 +1,4 @@
-"""One DPPO update on a batch of rollouts (called by iterate.py with algorithm: dppo).
+"""One DPPO update on a batch of rollouts (called by iterate.py).
 
 The policy is the base model plus a LoRA adapter that persists across iterations
 (together with its AdamW state). Each call:

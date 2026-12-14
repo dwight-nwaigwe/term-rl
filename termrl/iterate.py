@@ -15,6 +15,9 @@ Long-horizon options (see configs/long.yaml)
   curriculum        mix `train_tasks` with `curriculum.long_tasks`, moving the share of
                     long tasks per batch linearly from long_fraction_start to long_fraction_end.
 
+Metrics go to RUN_DIR/metrics.jsonl and, with `wandb: {enabled: true}` in the config, to
+Weights & Biases (needs WANDB_API_KEY in the environment or a prior `wandb login`).
+
 Usage:  python -m termrl.iterate configs/dppo.yaml   |   configs/long.yaml
 """
 
@@ -28,6 +31,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 import yaml
@@ -42,6 +46,62 @@ from .vllm_server import VLLMServer
 def log_metrics(path: Path, row: dict) -> None:
     with path.open("a") as f:
         f.write(json.dumps(row) + "\n")
+
+
+class WandbLogger:
+    """Optional Weights & Biases logging, configured by the `wandb:` section of the config.
+
+    The run id is saved in RUN_DIR, so a resumed training run keeps logging to the same W&B run.
+    """
+
+    def __init__(self, cfg: dict, run_dir: Path):
+        w = cfg.get("wandb") or {}
+        self.run = None
+        if not w.get("enabled"):
+            return
+        try:
+            import wandb
+        except ImportError:
+            sys.exit("wandb.enabled is true but wandb is not installed: run `uv sync --extra train`")
+        id_file = run_dir / "wandb_run_id.txt"
+        run_id = id_file.read_text().strip() if id_file.exists() else uuid.uuid4().hex[:8]
+        id_file.write_text(run_id)
+        self.run = wandb.init(project=w.get("project", "termrl"), entity=w.get("entity"), name=w.get("name") or run_dir.name,
+                              id=run_id, resume="allow", config=cfg, dir=str(run_dir))
+        self.run.define_metric("iteration")
+        self.run.define_metric("*", step_metric="iteration")
+        print(f"Logging to Weights & Biases: {self.run.url or run_dir / 'wandb'}")
+
+    def log(self, iteration: int, res: dict, steps: list[dict] | None = None, batch: dict | None = None) -> None:
+        if not self.run:
+            return
+        row = {"iteration": iteration}
+        for split in ("train", "eval"):
+            for k, v in (res.get(split) or {}).items():
+                if isinstance(v, (int, float)):
+                    row[f"{split}/{k}"] = v
+                elif k == "finishes":
+                    total = sum(v.values()) or 1
+                    row.update({f"{split}/finish_{name}": n / total for name, n in v.items()})
+        if steps:
+            for k in ("loss", "masked_frac", "mean_ratio", "mean_abs_logp_diff", "mean_divergence"):
+                vals = [s[k] for s in steps if k in s]
+                if vals:
+                    row[f"dppo/{k}"] = sum(vals) / len(vals)
+            if "mean_abs_logp_diff" in steps[0]:
+                row["dppo/step0_abs_logp_diff"] = steps[0]["mean_abs_logp_diff"]
+        for k, v in (batch or {}).items():
+            if isinstance(v, (int, float)):
+                row[f"batch/{k}"] = v
+        self.run.log(row)
+
+    def log_final(self, res: dict) -> None:
+        if not self.run:
+            return
+        for k, v in (res.get("eval") or {}).items():
+            if isinstance(v, (int, float)):
+                self.run.summary[f"final_eval/{k}"] = v
+        self.run.finish()
 
 
 def make_server(cfg: dict, model: str, it_dir: Path, lora_path: str | None = None, rl: bool = False) -> VLLMServer:
@@ -119,7 +179,7 @@ def curriculum_batch(short: list, long: list, cfg: dict, i: int, n: int) -> list
     return picked
 
 
-def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=()) -> str:
+def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=(), wb=None) -> str:
     d = cfg["dppo"]
     base = cfg["base_model"]
     order = list(train_tasks)
@@ -167,6 +227,9 @@ def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=()
             print("No update this iteration (no task had both successes and failures).")
         log_steps = [json.loads(l) for l in (out / "dppo_log.jsonl").read_text().splitlines()] if (out / "dppo_log.jsonl").exists() else []
         log_metrics(metrics, {"iteration": i, "adapter": adapter, **res, "dppo_steps": log_steps})
+        if wb:
+            stats_file = out / "batch_stats.json"
+            wb.log(i, res, log_steps, json.loads(stats_file.read_text()) if stats_file.exists() else None)
         (it_dir / "done.json").write_text(json.dumps({"adapter": adapter}))
         print(f"Iteration {i} done in {(time.time() - t0) / 60:.1f} min", flush=True)
 
@@ -207,8 +270,9 @@ def main() -> None:
         sys.exit("no training tasks: set train_tasks and/or curriculum.long_tasks")
     print(f"DPPO: {len(train_tasks)} train tasks, {len(long_tasks)} long train tasks, {len(eval_tasks)} eval tasks")
     pool = UserPool(cfg["concurrency"])
+    wb = WandbLogger(cfg, run_dir)
 
-    model_path = run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks)
+    model_path = run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks, wb)
 
     final_dir = run_dir / "final"
     final_dir.mkdir(exist_ok=True)
@@ -219,6 +283,7 @@ def main() -> None:
         # Same sampling settings as the per-iteration evals, so the numbers are comparable.
         res = collect(cfg, make_server(cfg, model_path, final_dir, rl=True), final_dir, [], eval_tasks, pool)
         log_metrics(metrics, {"iteration": "final", "model": model_path, **res})
+        wb.log_final(res)
         done_marker.write_text(tag)
     print(f"\nFinal model: {model_path}\nMetrics: {metrics}")
 

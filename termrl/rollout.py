@@ -80,8 +80,7 @@ def summarize(records: list[dict]) -> dict:
         out["median_turns_solved"] = float(median(win_turns))
     if fracs:
         out["milestone_frac"] = sum(fracs) / len(fracs)
-    if any(x not in (0.0, 1.0) for x in rewards):
-        out["mean_reward"] = sum(rewards) / len(rewards)
+    out["mean_reward"] = sum(rewards) / len(rewards)
     if n_min > 1:
         out[f"pass@{n_min}"] = sum(pass_at_k(len(v), int(sum(v)), n_min) for v in by_task.values()) / len(by_task)
     return out

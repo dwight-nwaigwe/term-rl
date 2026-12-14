@@ -55,3 +55,9 @@ dppo:
   lora_r: 32
   lora_alpha: 64
   max_length: 32768      # turns longer than this are dropped from training (reported as dropped_too_long)
+
+wandb:                   # Weights & Biases logging (needs WANDB_API_KEY or `wandb login`)
+  enabled: false
+  project: termrl
+  entity: null           # your W&B team or user name; null = your default
+  name: null             # run name; null = the run_dir name (long)

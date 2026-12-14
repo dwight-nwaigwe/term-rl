@@ -122,6 +122,22 @@ What to watch in `runs/dppo/metrics.jsonl` (`dppo_steps`) or the log:
 
 Each iteration restarts vLLM. `--enforce-eager` in `configs/dppo.yaml` keeps that to about a minute.
 
+### Watching training metrics
+
+Every iteration appends a row to `runs/dppo/metrics.jsonl` with the `train` rollout summary (`pass@1`, `mean_reward`, `solved_any`, `finishes`, ...), the `eval` summary when the test set was evaluated, and the DPPO optimizer steps (`dppo_steps`). To print the reward and loss per iteration while training runs:
+
+```bash
+jq -c '{it: .iteration, reward: .train.mean_reward, pass1: .train["pass@1"], eval_pass1: .eval["pass@1"],
+        loss: ([.dppo_steps[]?.loss] | if length > 0 then add / length else null end)}' runs/dppo/metrics.jsonl
+```
+
+To see the same numbers as charts in Weights & Biases, set `enabled: true` in the `wandb:` section of the config and make `WANDB_API_KEY` available on the pod (as a RunPod secret, or run `uv run wandb login` once). Each iteration logs:
+* `train/*` and `eval/*`: the rollout summaries, including `train/mean_reward`, `train/pass@1`, `eval/pass@1` and the share of each way episodes ended (`train/finish_submitted`, `train/finish_max_turns`, ...);
+* `dppo/*`: optimizer-step averages (`loss`, `masked_frac`, `mean_ratio`, `mean_divergence`) and `dppo/step0_abs_logp_diff`;
+* `batch/*`: how much of the batch gave a learning signal (`groups_without_signal`, `episodes_used`, `samples`, `dropped_too_long`).
+
+The final evaluation goes to the run summary as `final_eval/*`. The W&B run id is saved in the run directory, so a resumed run keeps logging to the same W&B run. For the warm start, `train_sft` logs its loss to W&B with `--report-to wandb`.
+
 ## 7. Long-horizon tasks
 
 The tasks from the test set and the default generator levels are short: an expert solves most of them in 1–10 commands. Long-horizon training needs tasks that **can't** be solved by one script written up front, plus training settings that leave room for many turns. This section is the whole workflow.

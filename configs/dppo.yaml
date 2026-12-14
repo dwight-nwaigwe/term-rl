@@ -40,3 +40,9 @@ dppo:
   lora_r: 32
   lora_alpha: 64
   max_length: 8192
+
+wandb:                   # Weights & Biases logging (needs WANDB_API_KEY or `wandb login`)
+  enabled: false
+  project: termrl
+  entity: null           # your W&B team or user name; null = your default
+  name: null             # run name; null = the run_dir name (dppo)

@@ -150,6 +150,32 @@ def last_done(run_dir: Path, iterations: int) -> tuple[int, dict]:
 
 
 # ----------------------------------------------------------------------------- DPPO
+KEEP_IN_OLD_ADAPTERS = {"dppo_log.jsonl", "batch_stats.json"}
+
+
+def remove_old_adapters(run_dir: Path, current: str | None) -> None:
+    """Delete the model files of every iteration's adapter except `current`, to save disk space.
+
+    Only the small training logs (dppo_log.jsonl, batch_stats.json) of old iterations are kept.
+    """
+    keep = Path(current).resolve() if current else None
+    freed = 0
+    for d in run_dir.glob("iter_*/adapter"):
+        if keep is not None and d.resolve() == keep:
+            continue
+        for f in d.iterdir():
+            if f.name in KEEP_IN_OLD_ADAPTERS:
+                continue
+            if f.is_dir():
+                freed += sum(p.stat().st_size for p in f.rglob("*") if p.is_file())
+                shutil.rmtree(f)
+            else:
+                freed += f.stat().st_size
+                f.unlink()
+    if freed:
+        print(f"Removed old adapters ({freed / 1e9:.2f} GB)", flush=True)
+
+
 def task_batch(order: list, i: int, n: int) -> list:
     n = min(n, len(order))
     return [order[(i * n + j) % len(order)] for j in range(n)]
@@ -199,6 +225,7 @@ def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=()
     adapter = state.get("adapter")
     if start_it:
         print(f"Resuming from iteration {start_it} with adapter {adapter}")
+        remove_old_adapters(run_dir, adapter)
 
     for i in range(start_it, cfg["iterations"]):
         it_dir = run_dir / f"iter_{i}"
@@ -238,6 +265,7 @@ def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=()
             stats_file = out / "batch_stats.json"
             wb.log(i, res, log_steps, json.loads(stats_file.read_text()) if stats_file.exists() else None)
         (it_dir / "done.json").write_text(json.dumps({"adapter": adapter}))
+        remove_old_adapters(run_dir, adapter)
         print(f"Iteration {i} done in {(time.time() - t0) / 60:.1f} min", flush=True)
 
     if not adapter:

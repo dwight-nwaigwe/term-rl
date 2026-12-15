@@ -130,6 +130,8 @@ What to watch in `runs/dppo/metrics.jsonl` (`dppo_steps`) or the log:
 
 Each iteration restarts vLLM. `--enforce-eager` in `configs/dppo.yaml` keeps that to about a minute.
 
+To save disk space, only the latest adapter is kept: when an iteration finishes, the model files (adapter weights and optimizer state) of earlier iterations are deleted. Their training logs and rollouts stay in `runs/dppo/iter_N/`.
+
 ### Watching training metrics
 
 Every iteration appends a row to `runs/dppo/metrics.jsonl` with the `train` rollout summary (`pass@1`, `mean_reward`, `solved_any`, `finishes`, ...), the `eval` summary when the test set was evaluated, and the DPPO optimizer steps (`dppo_steps`). To print the reward and loss per iteration while training runs:

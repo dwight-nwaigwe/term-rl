@@ -104,6 +104,14 @@ The warm-started model is saved in runs/models/warmstart/merged, and `configs/dp
 Note that in this section the same model that wrote the tasks now tries to solve them. The model does not remember the tasks it generated from step 4 because this step starts a new conversation. 
 
 ## 6. The RL loop: Divergence Proximal Policy Optimization (DPPO)
+Before training, delete unneeded UV cache files to grow available memory (tens of GB): 
+```
+cd /workspace/term-rl
+uv cache prune
+df -h /workspace
+```
+
+Now, you can start training.
 
 ```bash
 # base_model in configs/dppo.yaml is the warm-start model from section 5; change it if you skipped that

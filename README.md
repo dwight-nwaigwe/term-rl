@@ -41,16 +41,19 @@ source /etc/profile.d/termrl.sh
 The setup script:
 * installs the tools agents use in tasks (git, jq, sqlite3, make, ...);
 * installs `uv` and the Python env;
+* installs vLLM once into its own environment, `/workspace/.vllm/0.19.1` (about 10 GB; this takes a few minutes the first time);
 * creates 32 sandbox users (each corresponding to an espisode);
 * locks `/workspace`, the repo and `/root` so sandbox users can't read your secrets or the task solutions;
 * runs a self-test and validates the tasks from the test set.
 
 Re-run it after a pod restart: users and apt packages live outside `/workspace`. It's quick the second time.
 
+vLLM is kept separate from the training environment so that its PyTorch and CUDA versions never conflict with training. Every vLLM start, by `scripts/serve.sh` or by the training loop, runs that installed copy directly, so starting vLLM never downloads or installs anything and does not depend on uv's cache. Setup installs version 0.19.1, which is what the configs use. If you set a different `vllm.version` in a config (or `VLLM_VERSION` for `serve.sh`), that version is installed into `/workspace/.vllm/VERSION` the first time it is used; that needs about 15 GB free, and you can delete the old version's directory afterwards.
+
 ## 3. Baseline: how good is the model before training?
 
 ```bash
-tmux new -d -s vllm 'bash scripts/serve.sh Qwen/Qwen2.5-1.5B-Instruct'   # first start downloads vLLM + the model
+tmux new -d -s vllm 'bash scripts/serve.sh Qwen/Qwen2.5-1.5B-Instruct'   # first start downloads the model
 until curl -sf localhost:8000/v1/models >/dev/null; do sleep 10; done     # wait until ready (logs: tmux attach -t vllm)
 
 uv run python -m termrl.rollout --tasks tasks/test_set --k 4 --out runs/baseline/test_set.jsonl
@@ -104,10 +107,10 @@ The warm-started model is saved in runs/models/warmstart/merged, and `configs/dp
 Note that in this section the same model that wrote the tasks now tries to solve them. The model does not remember the tasks it generated from step 4 because this step starts a new conversation. 
 
 ## 6. The RL loop: Divergence Proximal Policy Optimization (DPPO)
-Before training, delete unneeded UV cache files to grow available memory (tens of GB): 
+Before training, check that there is free disk space (`df -h /workspace`). Training adds rollouts and logs every iteration. uv's cache (`/workspace/.cache/uv`) is often the biggest thing on the disk and is safe to clear: vLLM and the project environment don't need it. Clear it when no `uv` command is running:
 ```
 cd /workspace/term-rl
-uv cache prune
+uv cache clean
 df -h /workspace
 ```
 
@@ -259,14 +262,14 @@ termrl/generate_tasks.py  teacher-generated tasks + validation (--difficulty lon
 termrl/horizon.py         measure how many turns tasks really take; keep the long ones
 termrl/build_sft.py       successful trajectories -> prompt/completion SFT data
 termrl/train_sft.py       TRL + PEFT LoRA training, adapter merge
-termrl/vllm_server.py     start/stop vLLM
+termrl/vllm_server.py     install vLLM once (into /workspace/.vllm), start/stop it
 termrl/iterate.py         RL loop (DPPO)
 termrl/dppo.py            DPPO advantages, trust-region mask, token samples
 termrl/train_dppo.py      one DPPO update on a LoRA adapter
 termrl/merge.py           merge a LoRA adapter into its base model
 configs/dppo.yaml         DPPO settings
 configs/long.yaml         long-horizon DPPO: 100 turns, 32K context, partial credit, curriculum
-scripts/runpod_setup.sh   one-time pod setup
+scripts/runpod_setup.sh   one-time pod setup (tools, Python env, vLLM, sandbox users)
 scripts/serve.sh          serve a model with vLLM
 tasks/test_set/           100 tasks from the test set
 tasks/long_test_set/      10 long-horizon tasks from the test set, with milestones
@@ -278,6 +281,7 @@ Run the tests with `uv run pytest -q tests`. They need root and the sandbox user
 ## Troubleshooting
 
 * **`sandbox users are missing`**: re-run `bash scripts/runpod_setup.sh`. This happens after every pod restart.
-* **vLLM won't start**: read `runs/.../vllm.log` or the tmux window. CUDA errors usually mean the pod's driver is too old for that vLLM version. Pick a pod with a newer CUDA version (RunPod lets you filter by it) or set `VLLM_VERSION` / `vllm.version` to an older release.
+* **vLLM won't start**: read `runs/.../vllm.log` or the tmux window. CUDA errors usually mean the pod's driver is too old for that vLLM version. Pick a pod with a newer CUDA version (RunPod lets you filter by it) or set `VLLM_VERSION` / `vllm.version` to an older release. If the vLLM installation itself seems broken, reinstall it: `rm -rf /workspace/.vllm/0.19.1 && uv run python -m termrl.vllm_server install`.
+* **`No space left on device`**: check with `df -h /workspace` and find what is large with `du -sh /workspace/* /workspace/.cache/* 2>/dev/null | sort -h`. Clear uv's cache (`uv cache clean`, when no `uv` command is running); it's safe because vLLM is installed separately. Installing a new vLLM version needs about 15 GB free and stops with a clear message if there isn't enough. Then re-run the training command; it resumes where it stopped.
 * **Out of memory while training**: lower `dppo.max_length` or `lora_r` (for the warm start, `--max-length` of train_sft), or use a smaller model. Make sure vLLM was stopped.
 * **Qwen3-style models**: set `no_thinking: true` (or pass `--no-thinking`) unless you want `<think>` reasoning, which needs a larger `max_tokens` and `max_model_len`.

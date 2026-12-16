@@ -32,6 +32,9 @@ echo "== Python environment"
 cd "$REPO_DIR"
 uv sync --extra train --extra dev
 
+echo "== vLLM (installed once into $WS/.vllm; about 10 GB)"
+uv run python -m termrl.vllm_server install --version "${VLLM_VERSION:-0.19.1}"
+
 echo "== Sandbox users and directories"
 uv run python -m termrl.sandbox setup --users "$N_USERS"
 

@@ -32,6 +32,8 @@ def main() -> None:
     ap.add_argument("--lora-alpha", type=int, default=64)
     ap.add_argument("--lora-dropout", type=float, default=0.05)
     ap.add_argument("--no-merge", action="store_true")
+    ap.add_argument("--no-thinking", action="store_true",
+                    help="format examples with enable_thinking=False, matching a model run with no_thinking (Qwen3-style models)")
     ap.add_argument("--report-to", default=os.environ.get("REPORT_TO", "none"), help='"wandb" to log to Weights & Biases')
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -39,8 +41,10 @@ def main() -> None:
     import torch
     from datasets import load_dataset
     from peft import LoraConfig
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoTokenizer
     from trl import SFTConfig, SFTTrainer
+
+    from .models import load_model, lora_targets, save_model
 
     out = Path(args.output)
     adapter_dir, merged_dir = out / "adapter", out / "merged"
@@ -51,9 +55,12 @@ def main() -> None:
 
     ds = load_dataset("json", data_files=args.data, split="train")
     ds = ds.remove_columns([c for c in ds.column_names if c not in ("prompt", "completion")])
+    chat_kwargs = {"enable_thinking": False} if args.no_thinking else {}
+    if chat_kwargs:  # TRL passes a per-example chat_template_kwargs to apply_chat_template
+        ds = ds.map(lambda ex: {"chat_template_kwargs": chat_kwargs})
 
     def length(ex):
-        text = tok.apply_chat_template(ex["prompt"] + ex["completion"], tokenize=False)
+        text = tok.apply_chat_template(ex["prompt"] + ex["completion"], tokenize=False, **chat_kwargs)
         return {"n_tokens": len(tok(text, add_special_tokens=False)["input_ids"])}
 
     ds = ds.map(length)
@@ -63,7 +70,7 @@ def main() -> None:
     if len(ds) == 0:
         raise SystemExit("No training examples left.")
 
-    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, attn_implementation="sdpa")
+    model = load_model(args.model, dtype=torch.bfloat16, attn_implementation="sdpa")
 
     # Warmup = 3% of optimizer steps. Computed here because newer transformers
     # versions removed `warmup_ratio`; an integer `warmup_steps` works everywhere.
@@ -90,7 +97,7 @@ def main() -> None:
         r=args.lora_r,
         lora_alpha=args.lora_alpha,
         lora_dropout=args.lora_dropout,
-        target_modules="all-linear",
+        target_modules=lora_targets(args.model),
         task_type="CAUSAL_LM",
     )
     trainer = SFTTrainer(model=model, args=cfg, train_dataset=ds, processing_class=tok, peft_config=lora)
@@ -107,10 +114,9 @@ def main() -> None:
 
     from peft import PeftModel
 
-    base = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16)
+    base = load_model(args.model, dtype=torch.bfloat16)
     merged = PeftModel.from_pretrained(base, str(adapter_dir)).merge_and_unload()
-    merged.save_pretrained(str(merged_dir), safe_serialization=True)
-    tok.save_pretrained(str(merged_dir))
+    save_model(merged, args.model, merged_dir, tok)
     print(f"Merged model saved to {merged_dir}")
 
 

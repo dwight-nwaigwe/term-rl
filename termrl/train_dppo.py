@@ -58,7 +58,9 @@ def main() -> None:
 
     import torch
     from peft import LoraConfig, PeftModel, get_peft_model
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoTokenizer
+
+    from .models import backbone_and_head, load_model, lora_targets
 
     out_dir = Path(args.adapter_out)
     records = [r for f in args.rollouts for r in read_jsonl(f)]
@@ -77,13 +79,13 @@ def main() -> None:
         return
 
     device = "cuda"
-    base = AutoModelForCausalLM.from_pretrained(args.base_model, dtype=torch.bfloat16).to(device)
+    base = load_model(args.base_model, dtype=torch.bfloat16).to(device)
     base.config.use_cache = False
     if args.adapter_in:
         model = PeftModel.from_pretrained(base, args.adapter_in, is_trainable=True)
     else:
         model = get_peft_model(base, LoraConfig(r=args.lora_r, lora_alpha=args.lora_alpha, lora_dropout=0.0,
-                                                target_modules="all-linear", task_type="CAUSAL_LM"))
+                                                target_modules=lora_targets(args.base_model), task_type="CAUSAL_LM"))
     enable_checkpointing(model)
     model.print_trainable_parameters()
     params = [p for p in model.parameters() if p.requires_grad]
@@ -94,10 +96,9 @@ def main() -> None:
             g["lr"] = args.lr
 
     # Log-probs from an fp32 LM head (bf16 logits make the ratio noisy; tmax also uses an fp32 head).
-    inner = model.get_base_model()
-    backbone = inner.get_decoder() if hasattr(inner, "get_decoder") else inner.model
-    w32 = inner.lm_head.weight.detach().float()
-    b32 = inner.lm_head.bias.detach().float() if getattr(inner.lm_head, "bias", None) is not None else None
+    backbone, head = backbone_and_head(model)
+    w32 = head.weight.detach().float()
+    b32 = head.bias.detach().float() if getattr(head, "bias", None) is not None else None
 
     def token_logprobs(s: dict) -> "torch.Tensor":
         ids = torch.tensor([s["prompt"] + s["completion"]], device=device)

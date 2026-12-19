@@ -11,12 +11,12 @@ import argparse
 def merge(base: str, adapter: str, out: str) -> None:
     import torch
     from peft import PeftModel
-    from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    model = AutoModelForCausalLM.from_pretrained(base, dtype=torch.bfloat16)
+    from .models import load_model, save_model
+
+    model = load_model(base, dtype=torch.bfloat16)
     merged = PeftModel.from_pretrained(model, adapter).merge_and_unload()
-    merged.save_pretrained(out, safe_serialization=True)
-    AutoTokenizer.from_pretrained(base).save_pretrained(out)
+    save_model(merged, base, out)
     print(f"Merged model saved to {out}")
 
 

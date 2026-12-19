@@ -1,0 +1,52 @@
+# DPPO run with Qwen3.5-4B on a single GPU. Same settings as configs/dppo.yaml except where noted.
+# Usage: uv run python -m termrl.iterate configs/qwen35_4b.yaml
+#
+# Qwen3.5 is published as a vision-language checkpoint; termrl trains and saves it in that form (so
+# vLLM can serve it) but only ever feeds it text. See "Using Qwen3.5" in README.md.
+#
+# Each iteration attempts `tasks_per_iter` tasks `k` times each, then takes `updates`
+# optimizer steps. Only tasks with BOTH successes and failures give a learning signal,
+# so the policy should solve some but not all attempts. Warm-start first if it solves ~nothing.
+
+base_model: runs/models/warmstart-qwen35-4b/merged   # or Qwen/Qwen3.5-4B to skip the warm start
+run_dir: runs/qwen35_4b
+train_tasks: [tasks/generated]
+eval_tasks: [tasks/test_set]
+iterations: 40
+seed: 0
+
+concurrency: 16          # parallel episodes; needs this many sandbox users
+k: 8                     # attempts per task (the "group" for advantages)
+temperature: 1.0         # keep 1.0: RL needs samples from the plain policy
+eval_k: 4
+eval_temperature: 0.6
+eval_every: 5            # evaluate on eval_tasks every N iterations (and once at the end)
+max_turns: 20
+max_tokens: 1024
+command_timeout: 60
+no_thinking: true        # Qwen3.5 thinks by default; RL here trains direct answers
+
+vllm:
+  version: "0.19.1"
+  port: 8000
+  gpu_memory_utilization: 0.85
+  max_model_len: 16384
+  tensor_parallel_size: 1
+  # --language-model-only: don't load the vision encoder (inputs are text), leaving more memory for the KV cache
+  extra_args: ["--enforce-eager", "--language-model-only"]
+
+dppo:
+  tasks_per_iter: 32     # tasks per iteration (x k episodes)
+  divergence: tv         # tv (Binary-TV) or kl (Binary-KL)
+  delta: null            # trust-region threshold; null = paper default (0.15 tv, 0.05 kl)
+  lr: 1.0e-5             # paper's LoRA setting; try 2e-5 if learning is too slow
+  updates: 4             # optimizer steps per batch of rollouts
+  lora_r: 32
+  lora_alpha: 64
+  max_length: 8192
+
+wandb:
+  enabled: true
+  project: termrl
+  entity: null           # your W&B team or user name; null = your default
+  name: null             # run name; null = the run_dir name (qwen35_4b)

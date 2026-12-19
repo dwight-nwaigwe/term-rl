@@ -216,6 +216,35 @@ What to watch: the rollout summaries now include `median_turns_solved`, `milesto
 
 Cost: DPPO trains one sample per assistant turn, each with the full prompt so far, so a 100-turn episode costs far more than a 5-turn one. Start with a smaller `tasks_per_iter` if iterations are too slow.
 
+## 8. Using Qwen3.5 (for example Qwen3.5-4B)
+
+termrl can train Qwen3.5 models such as `Qwen/Qwen3.5-4B`. They are published as vision-language checkpoints (architecture `Qwen3_5ForConditionalGeneration`) whose language model mixes Gated DeltaNet (linear attention) and standard attention layers. termrl handles this automatically (`termrl/models.py`):
+* it loads and saves the whole checkpoint in its original form, which is the form vLLM serves; only text is ever fed to it, and vLLM skips the vision encoder with `--language-model-only`;
+* LoRA goes only on the language model's attention, MLP and Gated DeltaNet projections, which vLLM can serve LoRA on;
+* the training environment installs `flash-linear-attention`, the fast kernels for the Gated DeltaNet layers (Transformers falls back to a much slower implementation without them).
+
+Qwen3.5 thinks (`<think>...</think>`) by default. These commands and `configs/qwen35_4b.yaml` turn thinking off everywhere, so the model is trained and evaluated on direct answers.
+
+Requirements: Transformers 5.2 or newer (re-run `bash scripts/runpod_setup.sh` after updating the repo, so the environment is upgraded), a 48 GB GPU such as an A6000, and enough disk: the model is about 10 GB and the warm-started copy another 10 GB, on top of vLLM and the Python environment, so use a network volume of 100 GB or more.
+
+```bash
+# Baseline
+tmux new -d -s vllm 'bash scripts/serve.sh Qwen/Qwen3.5-4B --language-model-only'
+until curl -sf localhost:8000/v1/models >/dev/null; do sleep 10; done
+uv run python -m termrl.rollout --tasks tasks/test_set --k 4 --no-thinking \
+    --temperature 0.6 --max-tokens 1024 --out runs/baseline/qwen35_4b.jsonl
+tmux kill-session -t vllm
+
+# Warm start (the teacher demonstrations from section 5 work for any student model)
+uv run python -m termrl.train_sft --model Qwen/Qwen3.5-4B --no-thinking \
+    --data runs/sft/teacher.jsonl --output runs/models/warmstart-qwen35-4b
+
+# RL loop
+tmux new -s train 'uv run python -m termrl.iterate configs/qwen35_4b.yaml 2>&1 | tee -a runs/qwen35_4b.log'
+```
+
+The run's metrics go to `runs/qwen35_4b/` (`metrics.txt`, `metrics.jsonl`), separate from `runs/dppo/`. To skip the warm start, set `base_model: Qwen/Qwen3.5-4B` in `configs/qwen35_4b.yaml`. Other Qwen3.5 sizes work the same way; larger ones need more GPU memory and disk.
+
 ## Task format
 
 ```
@@ -269,8 +298,10 @@ termrl/iterate.py         RL loop (DPPO)
 termrl/dppo.py            DPPO advantages, trust-region mask, token samples
 termrl/train_dppo.py      one DPPO update on a LoRA adapter
 termrl/merge.py           merge a LoRA adapter into its base model
+termrl/models.py          load/save models in the form vLLM serves; LoRA targets (Qwen3.5 support)
 configs/dppo.yaml         DPPO settings
 configs/long.yaml         long-horizon DPPO: 100 turns, 32K context, partial credit, curriculum
+configs/qwen35_4b.yaml    DPPO with Qwen3.5-4B (thinking off, text-only vLLM)
 scripts/runpod_setup.sh   one-time pod setup (tools, Python env, vLLM, sandbox users)
 scripts/serve.sh          serve a model with vLLM
 tasks/test_set/           100 tasks from the test set

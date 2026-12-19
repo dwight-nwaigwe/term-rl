@@ -15,7 +15,8 @@ Long-horizon options (see configs/long.yaml)
   curriculum        mix `train_tasks` with `curriculum.long_tasks`, moving the share of
                     long tasks per batch linearly from long_fraction_start to long_fraction_end.
 
-Metrics go to RUN_DIR/metrics.jsonl and, with `wandb: {enabled: true}` in the config, to
+Metrics go to RUN_DIR/metrics.jsonl (one JSON row per iteration), RUN_DIR/metrics.txt (the training and
+evaluation summaries printed to the console, as plain text) and, with `wandb: {enabled: true}` in the config, to
 Weights & Biases (needs WANDB_API_KEY in the environment or a prior `wandb login`).
 
 Usage:  python -m termrl.iterate configs/dppo.yaml   |   configs/long.yaml
@@ -37,7 +38,7 @@ from pathlib import Path
 import yaml
 
 from .llm import make_llm
-from .rollout import print_summary, run_rollouts, summarize
+from .rollout import format_summary, run_rollouts, summarize
 from .sandbox import UserPool
 from .tasks import load_tasks
 from .vllm_server import VLLMServer
@@ -46,6 +47,30 @@ from .vllm_server import VLLMServer
 def log_metrics(path: Path, row: dict) -> None:
     with path.open("a") as f:
         f.write(json.dumps(row) + "\n")
+
+
+TEXT_LOG: Path | None = None  # RUN_DIR/metrics.txt, set in main()
+
+
+def log_text(text: str, stamp: bool = False) -> None:
+    """Print `text` and append it to RUN_DIR/metrics.txt."""
+    print(text, flush=True)
+    if TEXT_LOG is not None:
+        body = text.lstrip("\n")
+        lead = text[: len(text) - len(body)]  # keep leading blank lines before the timestamp
+        with TEXT_LOG.open("a") as f:
+            f.write(lead + (f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] " if stamp else "") + body + "\n")
+
+
+def format_dppo_steps(steps: list[dict], batch: dict | None) -> str:
+    lines = ["== DPPO update =="]
+    for s in steps:
+        lines.append(f"  step {s['step']}: loss={s['loss']:+.5f} masked_frac={s['masked_frac']:.3f} mean_ratio={s['mean_ratio']:.4f} "
+                     f"mean_abs_logp_diff={s['mean_abs_logp_diff']:.4f} grad_norm={s.get('grad_norm', float('nan')):.4f} "
+                     f"tokens={s['tokens']}")
+    for k, v in (batch or {}).items():
+        lines.append(f"  {k:>27}: {v}")
+    return "\n".join(lines)
 
 
 class WandbLogger:
@@ -132,11 +157,11 @@ def collect(cfg: dict, server: VLLMServer, it_dir: Path, train_tasks, eval_tasks
         if eval_tasks:
             recs = asyncio.run(rollouts(eval_tasks, k=cfg["eval_k"], out_path=it_dir / "eval.jsonl", temperature=cfg["eval_temperature"], **ep))
             out["eval"] = summarize(recs)
-            print_summary(out["eval"], f"{it_dir.name} eval")
+            log_text("\n" + format_summary(out["eval"], f"{it_dir.name} eval (test set)"))
         if train_tasks:
             recs = asyncio.run(rollouts(train_tasks, k=cfg["k"], out_path=it_dir / "train_rollouts.jsonl", temperature=cfg["temperature"], **ep))
             out["train"] = summarize(recs)
-            print_summary(out["train"], f"{it_dir.name} train rollouts")
+            log_text("\n" + format_summary(out["train"], f"{it_dir.name} train rollouts"))
     return out
 
 
@@ -224,7 +249,7 @@ def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=()
     start_it, state = last_done(run_dir, cfg["iterations"])
     adapter = state.get("adapter")
     if start_it:
-        print(f"Resuming from iteration {start_it} with adapter {adapter}")
+        log_text(f"Resuming from iteration {start_it} with adapter {adapter}", stamp=True)
         remove_old_adapters(run_dir, adapter)
 
     for i in range(start_it, cfg["iterations"]):
@@ -235,7 +260,7 @@ def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=()
         do_eval = bool(eval_tasks) and i % eval_every == 0
         n_long = len({t.id for t in long_order} & {t.id for t in batch})
         extra = f" ({n_long} long)" if long_order else ""
-        print(f"\n######## DPPO iteration {i}: adapter={adapter}, {len(batch)} tasks{extra} x {cfg['k']}", flush=True)
+        log_text(f"\n######## DPPO iteration {i}: adapter={adapter}, {len(batch)} tasks{extra} x {cfg['k']}", stamp=True)
         res = collect(cfg, make_server(cfg, base, it_dir, lora_path=adapter, rl=True), it_dir,
                       batch, eval_tasks if do_eval else [], pool, logprobs=True)
 
@@ -258,15 +283,18 @@ def run_dppo(cfg, run_dir, metrics, train_tasks, eval_tasks, pool, long_tasks=()
         if (out / "adapter_config.json").exists():
             adapter = str(out)
         else:
-            print("No update this iteration (no task had both successes and failures).")
+            log_text("No update this iteration (no task had both successes and failures).")
         log_steps = [json.loads(l) for l in (out / "dppo_log.jsonl").read_text().splitlines()] if (out / "dppo_log.jsonl").exists() else []
+        stats_file = out / "batch_stats.json"
+        batch_stats = json.loads(stats_file.read_text()) if stats_file.exists() else None
+        if log_steps:
+            log_text("\n" + format_dppo_steps(log_steps, batch_stats))
         log_metrics(metrics, {"iteration": i, "adapter": adapter, **res, "dppo_steps": log_steps})
         if wb:
-            stats_file = out / "batch_stats.json"
-            wb.log(i, res, log_steps, json.loads(stats_file.read_text()) if stats_file.exists() else None)
+            wb.log(i, res, log_steps, batch_stats)
         (it_dir / "done.json").write_text(json.dumps({"adapter": adapter}))
         remove_old_adapters(run_dir, adapter)
-        print(f"Iteration {i} done in {(time.time() - t0) / 60:.1f} min", flush=True)
+        log_text(f"Iteration {i} done in {(time.time() - t0) / 60:.1f} min", stamp=True)
 
     if not adapter:
         print("No adapter was trained.")
@@ -291,6 +319,8 @@ def main() -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     metrics = run_dir / "metrics.jsonl"
+    global TEXT_LOG
+    TEXT_LOG = run_dir / "metrics.txt"
 
     train_tasks = load_tasks(*cfg["train_tasks"]) if cfg.get("train_tasks") else []
     long_dirs = (cfg.get("curriculum") or {}).get("long_tasks") or []
@@ -303,7 +333,7 @@ def main() -> None:
             sys.exit(f"{name} overlap{'' if 'and' in name else ' with eval tasks'}: {sorted(overlap)[:5]}")
     if not train_tasks and not long_tasks:
         sys.exit("no training tasks: set train_tasks and/or curriculum.long_tasks")
-    print(f"DPPO: {len(train_tasks)} train tasks, {len(long_tasks)} long train tasks, {len(eval_tasks)} eval tasks")
+    log_text(f"\nDPPO ({args.config}): {len(train_tasks)} train tasks, {len(long_tasks)} long train tasks, {len(eval_tasks)} eval tasks", stamp=True)
     pool = UserPool(cfg["concurrency"])
     wb = WandbLogger(cfg, run_dir)
 
@@ -320,7 +350,7 @@ def main() -> None:
         log_metrics(metrics, {"iteration": "final", "model": model_path, **res})
         wb.log_final(res)
         done_marker.write_text(tag)
-    print(f"\nFinal model: {model_path}\nMetrics: {metrics}")
+    log_text(f"\nFinal model: {model_path}\nMetrics: {metrics} and {TEXT_LOG}", stamp=True)
 
 
 if __name__ == "__main__":

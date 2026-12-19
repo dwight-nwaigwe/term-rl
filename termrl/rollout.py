@@ -86,10 +86,15 @@ def summarize(records: list[dict]) -> dict:
     return out
 
 
-def print_summary(s: dict, title: str = "Summary") -> None:
-    print(f"\n== {title} ==")
+def format_summary(s: dict, title: str = "Summary") -> str:
+    lines = [f"== {title} =="]
     for k, v in s.items():
-        print(f"  {k:>12}: {v:.3f}" if isinstance(v, float) else f"  {k:>12}: {v}")
+        lines.append(f"  {k:>12}: {v:.3f}" if isinstance(v, float) else f"  {k:>12}: {v}")
+    return "\n".join(lines)
+
+
+def print_summary(s: dict, title: str = "Summary") -> None:
+    print("\n" + format_summary(s, title))
 
 
 async def run_rollouts(

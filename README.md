@@ -137,6 +137,8 @@ To save disk space, only the latest adapter is kept: when an iteration finishes,
 
 ### Watching training metrics
 
+Everything the loop prints about training and evaluation is also saved as plain text in `runs/dppo/metrics.txt`: each iteration's header (with a timestamp), the test-set summary (`== iter_N eval (test set) ==`) on evaluation iterations, the training-rollout summary, every DPPO optimizer step (loss, masked_frac, mean_ratio, mean_abs_logp_diff, grad_norm) with the batch statistics, the iteration's duration, and the final evaluation. It is appended to, so resumed runs continue in the same file. Read it with `less runs/dppo/metrics.txt`, or follow it live with `tail -f runs/dppo/metrics.txt`.
+
 Every iteration appends a row to `runs/dppo/metrics.jsonl` with the `train` rollout summary (`pass@1`, `mean_reward`, `solved_any`, `finishes`, ...), the `eval` summary when the test set was evaluated, and the DPPO optimizer steps (`dppo_steps`). To print the reward and loss per iteration while training runs:
 
 ```bash
